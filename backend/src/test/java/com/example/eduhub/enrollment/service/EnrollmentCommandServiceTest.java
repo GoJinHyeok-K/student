@@ -224,6 +224,27 @@ class EnrollmentCommandServiceTest {
             })
         .satisfiesAnyOf(
             e -> assertThat(e).isInstanceOf(ConstraintViolationException.class),
-            e -> assertThat(e).hasCauseInstanceOf(ConstraintViolationException.class));
+            e -> assertThat(e).hasCauseInstanceOf(ConstraintViolationException.class))
+        .satisfies(
+            e -> {
+              // Hibernate의 getConstraintName()은 DB 메시지가 한국어면 null이라 원인 메시지로 이름을 확인한다
+              Throwable t = e;
+              boolean named = false;
+              while (t != null) {
+                if (t instanceof ConstraintViolationException cve
+                    && "uk_enrollment_session_employee_active"
+                        .equalsIgnoreCase(cve.getConstraintName())) {
+                  named = true;
+                }
+                if (t.getMessage() != null
+                    && t.getMessage()
+                        .toLowerCase()
+                        .contains("uk_enrollment_session_employee_active")) {
+                  named = true;
+                }
+                t = t.getCause();
+              }
+              assertThat(named).isTrue();
+            });
   }
 }

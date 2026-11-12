@@ -15,6 +15,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,9 @@ public class EnrollmentCommandService {
   /** 진행 중인 신청 상태. 부분 유일 인덱스 조건과 같다 */
   private static final List<EnrollmentStatus> ACTIVE_STATUSES =
       List.of(EnrollmentStatus.CONFIRMED, EnrollmentStatus.WAITING);
+
+  /** V2 마이그레이션의 부분 유일 인덱스 이름 */
+  private static final String ACTIVE_UNIQUE_INDEX = "uk_enrollment_session_employee_active";
 
   private final CourseSessionRepository courseSessionRepository;
   private final EnrollmentRepository enrollmentRepository;
@@ -79,10 +84,35 @@ public class EnrollmentCommandService {
           enrollmentRepository.saveAndFlush(
               Enrollment.confirm(session, employeeId, OffsetDateTime.now(clock)));
     } catch (DataIntegrityViolationException e) {
-      // 락이 같은 회차 요청을 줄 세우므로 정상 흐름에서는 중복 검사에서 걸린다. 유일 인덱스는 안전망
-      throw alreadyEnrolled(sessionId);
+      // 락이 같은 회차 요청을 줄 세우므로 정상 흐름에서는 중복 검사에서 걸린다. 유일 인덱스는 안전망.
+      // 다른 제약(CHECK, FK) 위반은 중복으로 바꾸지 않고 그대로 던진다
+      if (isActiveEnrollmentViolation(e)) {
+        throw alreadyEnrolled(sessionId);
+      }
+      throw e;
     }
     return EnrollmentResponse.from(enrollment);
+  }
+
+  /**
+   * 원인 체인이 부분 유일 인덱스 위반인지 본다. Hibernate는 DB 메시지가 한국어면 제약 이름을 못 뽑아 getConstraintName()이 null이므로(로케일
+   * 의존), 원인 메시지에 인덱스 이름이 있는지도 본다.
+   */
+  private static boolean isActiveEnrollmentViolation(Throwable e) {
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      if (t instanceof ConstraintViolationException cve
+          && ACTIVE_UNIQUE_INDEX.equalsIgnoreCase(cve.getConstraintName())) {
+        return true;
+      }
+      String message = t.getMessage();
+      if (message != null && message.toLowerCase(Locale.ROOT).contains(ACTIVE_UNIQUE_INDEX)) {
+        return true;
+      }
+      if (t.getCause() == t) {
+        break;
+      }
+    }
+    return false;
   }
 
   private static ConflictException alreadyEnrolled(Long sessionId) {
