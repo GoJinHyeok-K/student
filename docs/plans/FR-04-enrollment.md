@@ -168,7 +168,7 @@ W1과 W2는 서로 독립이지만 순서대로 진행한다(한 브랜치, 한 
 
 변경 파일
 - 신규 `test/.../enrollment/service/EnrollmentConcurrencyTest.java` (설계명세 6.5)
-  - `@SpringBootTest(webEnvironment = NONE)`, `@ActiveProfiles("test")`, `@TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=30")` (주석: D-12, 풀과 스레드를 함께 정한다)
+  - `@SpringBootTest(webEnvironment = NONE)`, `@ActiveProfiles("test")`, `@TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=20")` (주석: D-12, 풀과 스레드를 함께 정한다. W6 검토에서 다른 테스트 컨텍스트 풀과 합친 접속 수 때문에 30 → 20)
   - 의존: `EnrollmentCommandService`, `CourseCommandService`(T4), `TransactionTemplate`, `JdbcTemplate`(정리·검증용)
   - 준비: `TransactionTemplate`으로 `Course.create("CONCURRENCY-TEST-" + UUID, ...)` + 회차 저장 후 커밋
   - 정리: `@AfterEach`에서 `JdbcTemplate`로 해당 과정의 `enrollment` → `course_session` → `course` 삭제
