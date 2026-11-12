@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.eduhub.common.exception.ConflictException;
 import com.example.eduhub.common.exception.NotFoundException;
+import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.course.domain.CourseStatus;
 import com.example.eduhub.course.dto.CourseDetailResponse;
@@ -135,6 +136,60 @@ class CourseCommandServiceTest {
         .isInstanceOf(NotFoundException.class);
     assertThatThrownBy(() -> commandService.closeSession(id, otherSession.id()))
         .isInstanceOf(NotFoundException.class)
+        .hasMessageContaining("sessionId=" + otherSession.id());
+  }
+
+  @Test
+  @DisplayName("확정 인원보다 정원을 줄이면 409이고 정원·확정 인원은 그대로다")
+  void rejectCapacityBelowConfirmed() {
+    Long id = createCourse();
+    SessionResponse added = commandService.addSession(id, new SessionRequest(DAY, "A", 5));
+    CourseSession session = em.find(CourseSession.class, added.id());
+    session.reserveSeat();
+    session.reserveSeat();
+    em.flush();
+
+    assertThatThrownBy(
+            () -> commandService.updateSession(id, added.id(), new SessionRequest(DAY, "A", 1)))
+        .isInstanceOf(ConflictException.class);
+
+    em.clear();
+    CourseSession saved = em.find(CourseSession.class, added.id());
+    assertThat(saved.getCapacity()).isEqualTo(5);
+    assertThat(saved.getConfirmedCount()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("장소만 수정해도 confirmed_count는 덮어쓰이지 않는다")
+  void updateKeepsConfirmedCount() {
+    Long id = createCourse();
+    SessionResponse added = commandService.addSession(id, new SessionRequest(DAY, "A", 5));
+    em.find(CourseSession.class, added.id()).reserveSeat();
+    em.flush();
+
+    commandService.updateSession(id, added.id(), new SessionRequest(DAY, "B", 5));
+
+    em.flush();
+    em.clear();
+    CourseSession saved = em.find(CourseSession.class, added.id());
+    assertThat(saved.getPlace()).isEqualTo("B");
+    assertThat(saved.getConfirmedCount()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("다른 과정의 회차 id로 수정하면 NotFoundException")
+  void updateSessionOfOtherCourse() {
+    Long id = createCourse();
+    Long other = createCourse();
+    SessionResponse otherSession =
+        commandService.addSession(other, new SessionRequest(DAY, "A", 10));
+
+    assertThatThrownBy(
+            () ->
+                commandService.updateSession(
+                    id, otherSession.id(), new SessionRequest(DAY, "B", 10)))
+        .isInstanceOf(NotFoundException.class)
+        .hasMessageContaining("courseId=" + id)
         .hasMessageContaining("sessionId=" + otherSession.id());
   }
 }

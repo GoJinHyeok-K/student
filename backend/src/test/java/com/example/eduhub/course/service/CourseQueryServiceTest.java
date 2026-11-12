@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.eduhub.common.exception.NotFoundException;
 import com.example.eduhub.common.web.PageResponse;
 import com.example.eduhub.course.domain.Course;
+import com.example.eduhub.course.domain.CourseSession;
 import com.example.eduhub.course.domain.CourseStatus;
 import com.example.eduhub.course.dto.CourseDetailResponse;
 import com.example.eduhub.course.dto.CourseSummaryResponse;
@@ -89,6 +90,21 @@ class CourseQueryServiceTest {
         .containsExactly(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 15));
     assertThat(detail.sessions())
         .allSatisfy(s -> assertThat(s.remainingSeats()).isEqualTo(s.capacity()));
+  }
+
+  @Test
+  @DisplayName("상세: 확정 1명이면 남은 자리는 정원 - 1이다")
+  void getDetailRemainingSeatsReflectsConfirmed() {
+    Course course = Course.create("JPA 기초", "개발", null);
+    CourseSession session = course.addSession(LocalDate.of(2026, 12, 1), "온라인", 10);
+    Long id = courseRepository.save(course).getId();
+    session.reserveSeat();
+    em.flush();
+    em.clear();
+
+    SessionResponse result = courseQueryService.getDetail(id).sessions().getFirst();
+
+    assertThat(result.remainingSeats()).isEqualTo(result.capacity() - 1).isEqualTo(9);
   }
 
   @Test
