@@ -1,6 +1,5 @@
 package com.example.eduhub.enrollment.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
@@ -74,6 +73,35 @@ class EnrollmentCommandServiceUnitTest {
     when(enrollmentRepository.saveAndFlush(any(Enrollment.class))).thenThrow(other);
 
     assertThatThrownBy(() -> service.enroll(7L, 1001L)).isSameAs(other);
-    assertThat(other).isNotInstanceOf(ConflictException.class);
+  }
+
+  /** 한국어 로케일 DB: Hibernate가 제약 이름을 못 뽑아 getConstraintName()이 null이다 */
+  private DataIntegrityViolationException violationWithoutName(String sqlMessage) {
+    return new DataIntegrityViolationException(
+        "위반", new ConstraintViolationException("위반", new SQLException(sqlMessage), null));
+  }
+
+  @Test
+  @DisplayName("제약 이름이 null이어도 원인 메시지에 유일 인덱스 이름이 있으면 409 ALREADY_ENROLLED")
+  void uniqueIndexNameInMessageBecomesConflict() {
+    when(enrollmentRepository.saveAndFlush(any(Enrollment.class)))
+        .thenThrow(
+            violationWithoutName(
+                "오류: 중복된 키 값이 \"uk_enrollment_session_employee_active\" 고유 인덱스를 위반함"));
+
+    assertThatThrownBy(() -> service.enroll(7L, 1001L))
+        .isInstanceOf(ConflictException.class)
+        .extracting("code")
+        .isEqualTo(EnrollmentErrorCode.ALREADY_ENROLLED);
+  }
+
+  @Test
+  @DisplayName("제약 이름이 null이고 메시지에도 인덱스 이름이 없으면 원래 예외를 그대로 던진다")
+  void unnamedOtherViolationPropagates() {
+    DataIntegrityViolationException other =
+        violationWithoutName("오류: \"ck_course_session_confirmed_count\" 제약 조건 위반");
+    when(enrollmentRepository.saveAndFlush(any(Enrollment.class))).thenThrow(other);
+
+    assertThatThrownBy(() -> service.enroll(7L, 1001L)).isSameAs(other);
   }
 }
