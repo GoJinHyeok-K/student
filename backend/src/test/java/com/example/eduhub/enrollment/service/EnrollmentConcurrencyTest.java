@@ -32,8 +32,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
-// D-12: 풀과 스레드를 함께 정한다. 스레드 100개가 풀 30개를 나눠 쓰며, PostgreSQL max_connections(100) 이하로 유지한다
-@TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=30")
+// D-12: 풀과 스레드를 함께 정한다. 이 컨텍스트의 풀(20)이 다른 테스트 컨텍스트의 풀과 합쳐서도
+// PostgreSQL max_connections(100) 이하가 되도록 20으로 둔다. 스레드 100개는 풀을 나눠 쓴다
+@TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=20")
 class EnrollmentConcurrencyTest {
 
   private static final String SUCCESS = "SUCCESS";
@@ -55,11 +56,26 @@ class EnrollmentConcurrencyTest {
     if (courseId == null) {
       return;
     }
-    jdbcTemplate.update(
-        "delete from enrollment where session_id in (select id from course_session where course_id = ?)",
-        courseId);
-    jdbcTemplate.update("delete from course_session where course_id = ?", courseId);
-    jdbcTemplate.update("delete from course where id = ?", courseId);
+    // 하나가 실패해도 나머지를 실행하고, 실패는 모아서 마지막에 다시 던진다
+    AssertionError failure = null;
+    String[] statements = {
+      "delete from enrollment where session_id in (select id from course_session where course_id = ?)",
+      "delete from course_session where course_id = ?",
+      "delete from course where id = ?"
+    };
+    for (String sql : statements) {
+      try {
+        jdbcTemplate.update(sql, courseId);
+      } catch (RuntimeException e) {
+        if (failure == null) {
+          failure = new AssertionError("동시성 테스트 데이터 정리 실패: courseId=" + courseId);
+        }
+        failure.addSuppressed(e);
+      }
+    }
+    if (failure != null) {
+      throw failure;
+    }
   }
 
   @Test
@@ -167,6 +183,7 @@ class EnrollmentConcurrencyTest {
                 work.run();
                 results.merge(SUCCESS, 1, Integer::sum);
               } catch (ConflictException e) {
+                // code 없는 409는 "null" 키로 집계되어 containsOnlyKeys가 잡는다
                 results.merge(String.valueOf(e.getCode()), 1, Integer::sum);
               } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -183,6 +200,12 @@ class EnrollmentConcurrencyTest {
       awaitOrFail(done, "작업 완료");
     } finally {
       executor.shutdownNow();
+      try {
+        // 락을 쥔 스레드가 끝난 뒤에 정리되도록 기다린다
+        executor.awaitTermination(5, TimeUnit.SECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
     }
     return results;
   }
