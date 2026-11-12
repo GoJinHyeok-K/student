@@ -7,7 +7,7 @@ import java.time.LocalDate;
 /**
  * 과정 상세의 회차 (FR-02).
  *
- * @param remainingSeats 남은 자리. 수강 신청(FR-04)이 생기기 전까지는 정원과 같다
+ * @param remainingSeats 남은 자리. 정원 - 확정 인원 (D-07)
  */
 public record SessionResponse(
     Long id,
@@ -23,7 +23,7 @@ public record SessionResponse(
         session.getStartDate(),
         session.getPlace(),
         session.getCapacity(),
-        session.getCapacity(),
+        session.getRemainingSeats(),
         session.getStatus());
   }
 }

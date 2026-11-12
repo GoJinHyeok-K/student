@@ -18,10 +18,12 @@ import java.util.Objects;
 /**
  * 교육과정의 회차 (FR-02, FR-03). {@link Course#addSession}으로만 만든다.
  *
- * <p>setter를 두지 않는다. 상태는 {@link #close()}로만 바꾼다.
+ * <p>setter를 두지 않는다. 상태는 {@link #close()}로, 확정 인원은 {@link #reserveSeat()}로만 바꾼다.
  */
 @Entity
 @Table(name = "course_session")
+// NFR-01: 수정·종료가 confirmed_count를 덮어쓰지 않게 바뀐 컬럼만 UPDATE
+@org.hibernate.annotations.DynamicUpdate
 public class CourseSession {
 
   @Id
@@ -46,6 +48,9 @@ public class CourseSession {
   @Column(nullable = false, length = 20)
   private CourseSessionStatus status;
 
+  @Column(name = "confirmed_count", nullable = false)
+  private int confirmedCount;
+
   protected CourseSession() {}
 
   CourseSession(Course course, LocalDate startDate, String place, int capacity) {
@@ -57,13 +62,38 @@ public class CourseSession {
   /**
    * 시작일·장소·정원을 바꾼다 (FR-03). 종료된 회차는 바꿀 수 없다 (D-10).
    *
-   * <p>수강 신청(FR-04)이 생기면 확정 인원보다 정원을 줄이지 못하게 검사를 더한다.
+   * <p>확정 인원(FR-04)보다 정원을 줄일 수 없다. 최신 확정 인원으로 검사하려면 회차 행 락({@code
+   * CourseSessionRepository.findByIdForUpdate})을 잡은 트랜잭션에서 부른다 (NFR-01).
    */
   public void update(LocalDate startDate, String place, int capacity) {
     if (status == CourseSessionStatus.CLOSED) {
       throw new ConflictException("종료된 회차는 바꿀 수 없습니다: id=" + id);
     }
+    if (capacity < confirmedCount) {
+      throw new ConflictException("정원을 확정 인원(" + confirmedCount + "명)보다 줄일 수 없습니다: id=" + id);
+    }
     apply(startDate, place, capacity);
+  }
+
+  /**
+   * 좌석 하나를 예약한다 (FR-04). 종료된 회차면 {@code SESSION_CLOSED}, 정원이 찼으면 {@code SESSION_FULL} 409.
+   *
+   * <p>회차 행 락({@code CourseSessionRepository.findByIdForUpdate})을 잡은 트랜잭션에서만 부른다 (NFR-01).
+   */
+  public void reserveSeat() {
+    if (status == CourseSessionStatus.CLOSED) {
+      throw new ConflictException(
+          CourseSessionErrorCode.SESSION_CLOSED, "종료된 회차에는 신청할 수 없습니다: id=" + id);
+    }
+    if (confirmedCount >= capacity) {
+      throw new ConflictException(CourseSessionErrorCode.SESSION_FULL, "정원이 찼습니다: sessionId=" + id);
+    }
+    confirmedCount++;
+  }
+
+  /** 시작일 전날까지만 신청할 수 있다 (D-13). */
+  public boolean isEnrollableOn(LocalDate today) {
+    return today.isBefore(startDate);
   }
 
   /** 회차를 종료한다 (FR-03). 이미 종료됐으면 아무것도 하지 않는다. */
@@ -102,5 +132,14 @@ public class CourseSession {
 
   public CourseSessionStatus getStatus() {
     return status;
+  }
+
+  public int getConfirmedCount() {
+    return confirmedCount;
+  }
+
+  /** 남은 자리 = 정원 - 확정 인원 (D-07). */
+  public int getRemainingSeats() {
+    return capacity - confirmedCount;
   }
 }
