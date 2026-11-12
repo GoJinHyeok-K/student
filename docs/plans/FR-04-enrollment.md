@@ -144,7 +144,7 @@ W1과 W2는 서로 독립이지만 순서대로 진행한다(한 브랜치, 한 
 
 변경 파일
 - 신규 `enrollment/controller/EnrollmentController.java`: 설계명세 5.5
-  - `@Tag(name = "Enrollment", description = "수강 신청")`, `@Validated`, `@RequestMapping("/api/v1/sessions/{sessionId}/enrollments")`
+  - `@Tag(name = "Enrollment", description = "수강 신청")`, `@Validated`는 달지 않음(W5에서 500 원인으로 확인, 내장 메서드 검증 사용), `@RequestMapping("/api/v1/sessions/{sessionId}/enrollments")`
   - `@Operation(operationId = "enroll", summary = "회차에 수강 신청한다", description = 검사 순서와 code 목록)`
   - `@ApiResponse` 201(EnrollmentResponse), 400, 404, 409, 503 (오류는 `application/problem+json` + `ProblemDetail`)
   - 헤더 `@RequestHeader("X-Employee-Id") @Positive Long employeeId` + `@Parameter(description = "임시 신청자 id. NFR-03 인증 전까지 (D-14)", example = "1001")`

@@ -56,7 +56,8 @@ X-Employee-Id: 1001        # 임시. TODO(NFR-03): 인증 붙이면 세션 사�
 - 태그: `@Tag(name = "Enrollment", description = "수강 신청")`
 - `@Operation(operationId = "enroll", summary = "회차에 수강 신청한다")`
 - 헤더: `@RequestHeader("X-Employee-Id") @Positive Long employeeId`, `@Parameter(description = "임시 신청자 id (NFR-03 인증 전까지)", example = "1001")`
-- 컨트롤러 클래스에 `@Validated` (헤더·경로 변수 검증)
+- 헤더 검증은 Spring 6.1+ 내장 메서드 검증(`HandlerMethodValidationException` → 400)에 맡긴다. 클래스에 `@Validated`를 달지 않는다
+  - W5에서 확인: `@Validated`를 달면 AOP 프록시가 `jakarta.validation.ConstraintViolationException`을 던져 500이 된다
 
 성공: `201 Created`
 - `Location: /api/v1/enrollments/{id}` (조회 API는 FR-07에서 만든다. 지금은 위치만 정해 둔다)
@@ -228,7 +229,6 @@ public class EnrollmentCommandService {
 
 ```java
 @Tag(name = "Enrollment", description = "수강 신청")
-@Validated
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/enrollments")
 public class EnrollmentController {
