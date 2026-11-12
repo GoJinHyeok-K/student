@@ -166,15 +166,16 @@ CREATE INDEX idx_enrollment_employee_id ON enrollment (employee_id);
 `course.repository.CourseSessionRepository` (신규, course 패키지)
 ```java
 public interface CourseSessionRepository extends JpaRepository<CourseSession, Long> {
-  /** NFR-01: 회차 행을 SELECT ... FOR UPDATE로 잠근다. 3초 안에 못 얻으면 PessimisticLockingFailureException */
+  /** NFR-01: 회차 행을 SELECT ... FOR NO KEY UPDATE로 잠근다. 3초 안에 못 얻으면 PessimisticLockingFailureException */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
   @Query("select s from CourseSession s where s.id = :id")
   Optional<CourseSession> findByIdForUpdate(@Param("id") Long id);
 }
 ```
 - enrollment 서비스가 이 저장소를 쓴다 (enrollment → course 참조는 허용).
-- PostgreSQL에서 Hibernate는 lock timeout을 `SET LOCAL lock_timeout`으로 건다. 구현 후 쿼리 로그로 `for no key update`/`for update`와 timeout 적용을 확인한다 (위험 R2).
+- 3초 락 대기 제한은 커넥션 설정으로 건다: `spring.datasource.hikari.connection-init-sql: SET lock_timeout = '3s'` (application.yml).
+  - W2 구현 중 확인 결과, JPA 힌트 `jakarta.persistence.lock.timeout`은 PostgreSQL에 적용되지 않았다 (`current_setting('lock_timeout')` = 0). 2026-11-12 개발자 결정으로 커넥션 설정으로 바꿨다 (위험 R2 해소).
+  - 모든 쿼리(Flyway 포함)의 락 대기가 3초로 제한된다.
 
 `enrollment.repository.EnrollmentRepository` (신규)
 - `boolean existsBySessionIdAndEmployeeIdAndStatusIn(Long sessionId, Long employeeId, Collection<EnrollmentStatus> statuses)`
@@ -241,7 +242,7 @@ public class EnrollmentController {
 ```
 
 ### 5.6 문서 갱신 (`docs/requirements.md`)
-- **D-13**: 신청 정책. 시작일 전날까지 신청(서울 시간), 정원이 차면 지금은 409 `SESSION_FULL`(FR-05에서 대기 저장), 확정 인원은 `course_session.confirmed_count`로 세고 회차 행 비관적 락(타임아웃 3초, 초과 시 503) 안에서만 바꾼다, 중복 방지는 `(session_id, employee_id)` 부분 유일 인덱스(`CONFIRMED`, `WAITING`), 409 ProblemDetail의 `code` 속성 (FR-04, NFR-01)
+- **D-13**: 신청 정책. 시작일 전날까지 신청(서울 시간), 정원이 차면 지금은 409 `SESSION_FULL`(FR-05에서 대기 저장), 확정 인원은 `course_session.confirmed_count`로 세고 회차 행 비관적 락(커넥션 `lock_timeout` 3초, 초과 시 503) 안에서만 바꾼다, 중복 방지는 `(session_id, employee_id)` 부분 유일 인덱스(`CONFIRMED`, `WAITING`), 409 ProblemDetail의 `code` 속성 (FR-04, NFR-01)
 - **D-14**: 인증 전 임시로 `X-Employee-Id` 헤더로 신청자를 받는다. 누구나 남의 id로 신청할 수 있으므로 운영 배포 전에 반드시 인증으로 바꾼다 (NFR-03)
 - **D-07** 끝 문장 갱신: 남은 자리는 `정원 - 확정 인원`
 
@@ -318,7 +319,7 @@ DB 테스트는 로컬 PostgreSQL 테스트 DB(D-05, D-12). `@DisplayName`은 �
 | ID | 위험 | 대응 |
 |---|---|---|
 | R1 | 카운터와 실제 `CONFIRMED` 행 수가 어긋남 | 카운터는 `reserveSeat()`(FR-06에서 `releaseSeat()`)로만 바꾸고 항상 신청 행 변경과 같은 트랜잭션. T1~T4에서 둘을 비교 |
-| R2 | 락 타임아웃 힌트가 PostgreSQL에서 적용되지 않음 | 구현 후 SQL 로그로 `lock_timeout` 확인. 안 되면 네이티브 `SET LOCAL lock_timeout` 또는 `spring.jpa.properties.jakarta.persistence.lock.timeout` 설정으로 바꾼다 |
+| R2 | 락 타임아웃 힌트가 PostgreSQL에서 적용되지 않음 | **확인됨(W2).** Hikari `connection-init-sql: SET lock_timeout = '3s'`로 바꿨고 `current_setting('lock_timeout')` 테스트로 검증한다 |
 | R3 | 관리자 수정이 카운터를 덮어씀 | 5.3 (`@DynamicUpdate` + 수정 시 락) + DB CHECK, T4 |
 | R4 | 인기 회차에 요청이 몰리면 한 행 락에 줄을 섬 | 락 구간을 짧게(외부 호출 없음). 3초 넘으면 503. 사내 규모에서는 충분하다고 보고, 문제가 되면 원자적 `UPDATE ... SET confirmed_count = confirmed_count + 1 WHERE confirmed_count < capacity`로 바꾼다 |
 | R5 | `X-Employee-Id`로 남의 이름으로 신청 가능 | D-14에 명시, Controller TODO(NFR-03). 운영 배포 전 인증 필수 |

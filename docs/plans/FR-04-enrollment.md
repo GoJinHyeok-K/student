@@ -217,7 +217,7 @@ npm run typecheck -w apps/course-mfe
 | ID | 영역 | 확인할 것 | 관련 작업 |
 |---|---|---|---|
 | R1 | 카운터 정합성 | `confirmedCount`를 바꾸는 곳이 `reserveSeat()` 하나뿐인지, 신청 행 저장과 같은 트랜잭션인지 | W2, W4, W6 |
-| R2 | 락 타임아웃 | 테스트 로그(`org.hibernate.SQL: debug`를 잠시 켜서)로 `for no key update`/`for update`와 `lock_timeout` 적용 확인. 적용 안 되면 보고 후 대안(설계명세 R2) | W2, W6 |
+| R2 | 락 타임아웃 | W2에서 힌트 미적용 확인 → Hikari `connection-init-sql: SET lock_timeout = '3s'`로 변경(W2 후속 커밋). `CourseSessionRepositoryTest`의 `current_setting` 테스트로 검증 | W2, W6 |
 | R3 | 관리자 수정 경합 | `@DynamicUpdate`, `updateSession`의 락 순서 | W2, W3, W6(T4) |
 | R4 | 영속성 컨텍스트 낡은 상태 | 락 조회 전에 같은 회차를 읽는 코드가 없는지 (서비스 두 곳) | W3, W4 |
 | R5 | 임시 헤더 보안 | TODO(NFR-03), D-14 기록 | W5, W7 |
