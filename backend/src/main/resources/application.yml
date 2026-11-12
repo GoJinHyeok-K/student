@@ -8,6 +8,10 @@ spring:
     open-in-view: false # NFR-02: 지연 로딩이 컨트롤러까지 새지 않게 한다
     hibernate:
       ddl-auto: validate # 스키마는 Flyway만 바꾼다
+  datasource:
+    hikari:
+      # NFR-01, D-13: 회차 행 락 등 모든 락 대기를 3초로 제한한다. 초과하면 503 LOCK_TIMEOUT. JPA lock timeout 힌트는 PostgreSQL에 적용되지 않아 커넥션에서 건다
+      connection-init-sql: SET lock_timeout = '3s'
   flyway:
     locations: classpath:db/migration
   mvc:

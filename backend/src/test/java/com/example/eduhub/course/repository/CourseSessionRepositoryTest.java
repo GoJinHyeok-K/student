@@ -46,6 +46,15 @@ class CourseSessionRepositoryTest {
   }
 
   @Test
+  @DisplayName("커넥션의 lock_timeout이 3초로 설정돼 있다 (NFR-01)")
+  void lockTimeoutIsThreeSeconds() {
+    Object timeout =
+        em.createNativeQuery("select current_setting('lock_timeout')").getSingleResult();
+
+    assertThat(timeout).isEqualTo("3s");
+  }
+
+  @Test
   @DisplayName("S12: confirmed_count가 정원을 넘으면 DB CHECK 제약이 막는다")
   void checkConstraintRejectsOverCapacity() {
     CourseSession session = persistSession(2);
