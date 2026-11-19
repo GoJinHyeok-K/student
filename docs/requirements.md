@@ -45,7 +45,7 @@
 - D-04: 인증은 자체 로그인(아이디·비밀번호) + 서버 세션 쿠키 방식, 역할은 USER/ADMIN 두 가지. 회원가입은 범위 밖이며 계정은 시드 데이터로 넣는다. 사내 SSO 도입 시 OIDC로 교체할 수 있게 인증 설정을 분리한다 (NFR-03)
 - D-05: 개발 DB 접속 정보는 `.env`의 `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB`이고 `localhost:5432`에 붙는다. 로컬 PostgreSQL이나 `docker-compose.yml`의 postgres:16 중 하나를 쓴다. 테스트 DB는 Testcontainers 대신 로컬 PostgreSQL의 테스트용 DB(`TEST_DB_*`)를 쓴다 (NFR-06)
 - D-06: 과정과 회차의 상태는 `OPEN`(모집 중), `CLOSED`(종료) 두 가지다. 상태는 엔티티의 `close()` 같은 메서드로만 바꾼다 (FR-03)
-- D-07: 과정 목록은 기본 20건씩 `id` 내림차순으로 돌려주고, `CLOSED` 과정과 회차도 포함해 `status`로 구분한다. 남은 자리는 수강 신청(FR-04) 전까지 정원과 같다 (FR-01, FR-02)
+- D-07: 과정 목록은 기본 20건씩 `id` 내림차순으로 돌려주고, `CLOSED` 과정과 회차도 포함해 `status`로 구분한다. 남은 자리는 정원 - 확정 인원(`confirmed_count`)이다 (FR-04에서 갱신) (FR-01, FR-02)
 - D-08: 프론트 개발 서버(3001)는 CORS 설정 대신 Vite 프록시로 `/api` 요청을 백엔드(8080)에 넘긴다. 운영 배포 방식은 6주차 MFE 구성 때 다시 정한다. 과정 목록의 분류 선택지는 분류 API가 생기기 전까지 화면에 고정한다 (FR-01, NFR-04)
 - D-09: course-mfe 안의 화면 전환(목록 → 상세)은 라우터 없이 선택한 과정 id 상태로 한다. 목록은 숨기기만 하므로 상세에서 돌아와도 검색어·분류·페이지가 유지된다. URL 라우팅은 6주차 shell 구성 때 shell 라우터와 함께 정한다. 상세의 회차는 시작일 순으로 보여 주고, 모집 중인데 남은 자리가 0이면 '마감'으로 표시한다 (FR-02, NFR-07)
 - D-10: 관리자 API는 `/api/v1/admin/courses` 아래에 두고(등록 `POST`, 수정 `PUT`, 종료 `POST .../close`), 목록·상세 조회는 임직원 API를 같이 쓴다. 과정을 종료하면 모집 중인 회차도 함께 종료된다. 종료된 과정·회차는 수정하거나 회차를 추가할 수 없고 다시 열 수 없다(409 ProblemDetail). 이미 종료된 것을 다시 종료해도 오류가 아니다. 회차 정원은 1~1000명이다. ADMIN 권한 검사(D-04)는 인증을 붙일 때 `/api/v1/admin/**` 경로 규칙으로 걸고, 그 전까지 관리 화면은 course-mfe의 '과정 관리' 탭으로 누구나 열 수 있다 (FR-03, NFR-03)
@@ -60,4 +60,6 @@
 - D-12: 동시성 테스트(NFR-01)도 Testcontainers 대신 D-05의 로컬 PostgreSQL 테스트 DB(`TEST_DB_*`)에서 돌린다. 실제 PostgreSQL이라 행 잠금·격리 수준 동작은 같고, 개발 PC에 Docker가 없어도 된다. 4회차 자료의 "Docker Desktop + Testcontainers" 준비는 이 저장소에서는 따르지 않는다.
   - 동시성 테스트는 여러 스레드가 같은 데이터를 봐야 하므로 `@DataJpaTest`의 테스트 트랜잭션 롤백을 쓸 수 없다. 데이터를 커밋해서 준비하고, 테스트가 끝나면 직접 지운다 (다른 테스트와 겹치지 않게 테스트 전용 제목·id로 구분)
   - 커넥션 풀이 동시 요청 수보다 작으면 대기만 길어지고 경합이 약해지므로, 테스트는 풀 크기와 스레드 수를 함께 정한다
+- D-13: 수강 신청 정책. 시작일 전날까지 신청할 수 있고(`CourseSession.isEnrollableOn`, 기준 시각은 `ClockConfig`의 `Asia/Seoul` Clock), 정원이 차면 지금은 409 `SESSION_FULL`로 거절한다(FR-05에서 대기 저장). 확정 인원은 `course_session.confirmed_count`로 세고 회차 행 비관적 락 안에서만 바꾼다. 락 대기는 hikari `connection-init-sql: SET lock_timeout = '3s'`로 3초로 제한하고, 초과하면 503 `LOCK_TIMEOUT`이다. 중복 방지는 `(session_id, employee_id)` 부분 유일 인덱스(`CONFIRMED`, `WAITING`)로 보장하며 중복이면 409 `ALREADY_ENROLLED`이다. 409 ProblemDetail에는 `code` 속성(`SESSION_CLOSED`, `ENROLLMENT_CLOSED`, `ALREADY_ENROLLED`, `SESSION_FULL`)을 담는다 (FR-04, NFR-01)
+- D-14: 인증 전 임시로 `X-Employee-Id` 헤더로 신청자를 받는다. 누구나 남의 id로 신청할 수 있으므로 운영 배포 전에 반드시 인증으로 바꾼다 (NFR-03)
   - CI를 붙일 때는 CI의 PostgreSQL 서비스 컨테이너를 테스트 DB로 쓴다. 그때 Testcontainers로 바꿀지 다시 정한다 (NFR-01, NFR-05, NFR-06)
