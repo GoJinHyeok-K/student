@@ -60,6 +60,6 @@
 - D-12: 동시성 테스트(NFR-01)도 Testcontainers 대신 D-05의 로컬 PostgreSQL 테스트 DB(`TEST_DB_*`)에서 돌린다. 실제 PostgreSQL이라 행 잠금·격리 수준 동작은 같고, 개발 PC에 Docker가 없어도 된다. 4회차 자료의 "Docker Desktop + Testcontainers" 준비는 이 저장소에서는 따르지 않는다.
   - 동시성 테스트는 여러 스레드가 같은 데이터를 봐야 하므로 `@DataJpaTest`의 테스트 트랜잭션 롤백을 쓸 수 없다. 데이터를 커밋해서 준비하고, 테스트가 끝나면 직접 지운다 (다른 테스트와 겹치지 않게 테스트 전용 제목·id로 구분)
   - 커넥션 풀이 동시 요청 수보다 작으면 대기만 길어지고 경합이 약해지므로, 테스트는 풀 크기와 스레드 수를 함께 정한다
+  - CI를 붙일 때는 CI의 PostgreSQL 서비스 컨테이너를 테스트 DB로 쓴다. 그때 Testcontainers로 바꿀지 다시 정한다 (NFR-01, NFR-05, NFR-06)
 - D-13: 수강 신청 정책. 시작일 전날까지 신청할 수 있고(`CourseSession.isEnrollableOn`, 기준 시각은 `ClockConfig`의 `Asia/Seoul` Clock), 정원이 차면 지금은 409 `SESSION_FULL`로 거절한다(FR-05에서 대기 저장). 확정 인원은 `course_session.confirmed_count`로 세고 회차 행 비관적 락 안에서만 바꾼다. 락 대기는 hikari `connection-init-sql: SET lock_timeout = '3s'`로 3초로 제한하고, 초과하면 503 `LOCK_TIMEOUT`이다. 중복 방지는 `(session_id, employee_id)` 부분 유일 인덱스(`CONFIRMED`, `WAITING`)로 보장하며 중복이면 409 `ALREADY_ENROLLED`이다. 409 ProblemDetail에는 `code` 속성(`SESSION_CLOSED`, `ENROLLMENT_CLOSED`, `ALREADY_ENROLLED`, `SESSION_FULL`)을 담는다 (FR-04, NFR-01)
 - D-14: 인증 전 임시로 `X-Employee-Id` 헤더로 신청자를 받는다. 누구나 남의 id로 신청할 수 있으므로 운영 배포 전에 반드시 인증으로 바꾼다 (NFR-03)
-  - CI를 붙일 때는 CI의 PostgreSQL 서비스 컨테이너를 테스트 DB로 쓴다. 그때 Testcontainers로 바꿀지 다시 정한다 (NFR-01, NFR-05, NFR-06)
