@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { AppBar, Avatar, Box, Chip, Container, Stack, Tab, Tabs, Toolbar, Typography } from '@mui/material';
-import { Icon, ICONS } from './components/ui';
+import { Link as RouterLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AppBar, Avatar, Box, Button, Chip, Container, Stack, Tab, Tabs, Toolbar, Typography } from '@mui/material';
+import { useAuth } from './auth/AuthContext';
+import { LoginPage } from './auth/LoginPage';
+import { RequireAuth } from './auth/RequireAuth';
+import { EnrollButton } from './enrollment/EnrollButton';
+import { MyEnrollmentsPage } from './enrollment/MyEnrollmentsPage';
+import { RosterPage } from './enrollment/RosterPage';
 import { AdminCoursePage } from './pages/AdminCoursePage';
-import { CourseDetailPage } from './pages/CourseDetailPage';
+import { CourseDetailPage, type SessionAction } from './pages/CourseDetailPage';
 import { CourseListPage } from './pages/CourseListPage';
-
-type Section = 'courses' | 'admin';
 
 function Logo() {
   return (
@@ -79,81 +82,154 @@ function Hero() {
   );
 }
 
-/** 관리 화면 머리말 아래에 붙는 권한 안내 */
-function AdminNotice() {
+/** 상단 탭. 경로의 첫 부분으로 고른다 */
+function NavTabs() {
+  const { user, isAdmin } = useAuth();
+  const { pathname } = useLocation();
+  // 보이지 않는 탭을 고르면 MUI가 경고하므로, 로그인·권한에 따라 있는 탭만 고른다
+  const value =
+    user && pathname.startsWith('/my')
+      ? '/my/enrollments'
+      : isAdmin && pathname.startsWith('/admin')
+        ? '/admin/courses'
+        : pathname.startsWith('/courses')
+          ? '/courses'
+          : false;
   return (
-    <Stack
-      direction="row"
-      spacing={1}
-      sx={{ alignItems: 'center', px: 2, py: 1.25, mb: 3, borderRadius: 3, bgcolor: 'warning.light', color: 'warning.main' }}
-    >
-      <Icon d={ICONS.shield} sx={{ fontSize: 18 }} />
-      <Typography variant="body2" sx={{ color: '#92400E' }}>
-        관리자 권한 검사는 로그인 기능(D-04)과 함께 붙습니다. 지금은 개발용으로 누구나 열 수 있습니다.
-      </Typography>
+    <Tabs value={value} sx={{ alignSelf: 'stretch', '& .MuiTab-root': { minHeight: { xs: 60, md: 64 } } }}>
+      <Tab label="교육과정" value="/courses" component={RouterLink} to="/courses" />
+      {user && <Tab label="내 신청 내역" value="/my/enrollments" component={RouterLink} to="/my/enrollments" />}
+      {isAdmin && <Tab label="과정 관리" value="/admin/courses" component={RouterLink} to="/admin/courses" />}
+    </Tabs>
+  );
+}
+
+/** 오른쪽 사용자 영역: 로그인했으면 이름·역할·로그아웃, 아니면 로그인 버튼 */
+function UserMenu() {
+  const { user, isAdmin, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  if (!user) {
+    return location.pathname === '/login' ? null : (
+      <Button component={RouterLink} to="/login" state={{ from: location }} variant="contained" size="small">
+        로그인
+      </Button>
+    );
+  }
+  return (
+    <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+      <Box sx={{ textAlign: 'right', display: { xs: 'none', sm: 'block' } }}>
+        <Typography variant="body2" fontWeight={600} lineHeight={1.2}>
+          {user.name}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {user.employeeNo} · {isAdmin ? '관리자' : '임직원'}
+        </Typography>
+      </Box>
+      <Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.light', color: 'primary.main', fontSize: 14, fontWeight: 700 }}>
+        {user.name?.slice(0, 1)}
+      </Avatar>
+      <Button
+        size="small"
+        color="inherit"
+        onClick={() => {
+          logout();
+          navigate('/courses');
+        }}
+      >
+        로그아웃
+      </Button>
     </Stack>
   );
 }
 
+function CourseListRoute() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <Hero />
+      <CourseListPage onSelect={(id) => navigate(`/courses/${id}`)} />
+    </>
+  );
+}
+
+/** 상세 화면에 회차별 신청 버튼(누구나), 명단 링크(관리자)를 붙인다 */
+function CourseDetailRoute() {
+  const { courseId } = useParams();
+  const navigate = useNavigate();
+  const { isAdmin } = useAuth();
+  const sessionAction: SessionAction = (session, course, reload) => (
+    <Stack direction={{ xs: 'row', sm: 'column' }} spacing={1} sx={{ alignItems: { sm: 'flex-end' } }}>
+      {course.status === 'OPEN' && session.status === 'OPEN' && session.id !== undefined && (
+        <EnrollButton sessionId={session.id} onEnrolled={reload} />
+      )}
+      {isAdmin && (
+        <Button component={RouterLink} to={`/admin/sessions/${session.id}/roster`} size="small">
+          명단
+        </Button>
+      )}
+    </Stack>
+  );
+  return <CourseDetailPage courseId={Number(courseId)} onBack={() => navigate('/courses')} sessionAction={sessionAction} />;
+}
+
+function RosterRoute() {
+  const { sessionId } = useParams();
+  return <RosterPage sessionId={Number(sessionId)} />;
+}
+
 /**
- * 단독 실행용 레이아웃. 6주차에 shell이 생기면 헤더는 shell로 옮긴다.
- *
- * 화면 전환은 라우터 없이 상태로 한다 (D-09). 임직원 목록은 숨기기만 하고 내리지 않아서 상세에서 돌아와도 검색어·페이지가 남는다.
- * '과정 관리'(FR-03)는 인증(D-04)이 붙기 전까지 누구나 열 수 있다 (D-10).
+ * 하나의 React 앱 (5주차). 화면 전환은 React Router 경로로 한다 (D-17, D-09 대체).
+ * 6주차에 로그인·레이아웃은 shell, 과정 화면은 course-mfe, 신청 화면(enrollment/)은 enrollment-mfe로 나눈다.
  */
 export function App() {
-  const [section, setSection] = useState<Section>('courses');
-  const [selectedCourseId, setSelectedCourseId] = useState<number>();
-
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', display: 'flex', flexDirection: 'column' }}>
       <AppBar position="sticky" color="inherit" elevation={0}>
         <Container maxWidth="lg">
           <Toolbar disableGutters sx={{ gap: 3, minHeight: { xs: 60, md: 64 } }}>
-            <Logo />
-            <Tabs
-              value={section}
-              onChange={(_, v: Section) => setSection(v)}
-              sx={{ alignSelf: 'stretch', '& .MuiTab-root': { minHeight: { xs: 60, md: 64 } } }}
-            >
-              <Tab label="교육과정" value="courses" />
-              <Tab label="과정 관리" value="admin" />
-            </Tabs>
+            <RouterLink to="/courses" style={{ color: 'inherit', textDecoration: 'none' }} aria-label="EduHub 처음으로">
+              <Logo />
+            </RouterLink>
+            <NavTabs />
             <Box sx={{ flexGrow: 1 }} />
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', display: { xs: 'none', sm: 'flex' } }}>
-              <Box sx={{ textAlign: 'right' }}>
-                <Typography variant="body2" fontWeight={600} lineHeight={1.2}>
-                  게스트
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  로그인 준비 중
-                </Typography>
-              </Box>
-              <Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.light', color: 'primary.main', fontSize: 14, fontWeight: 700 }}>
-                G
-              </Avatar>
-            </Stack>
+            <UserMenu />
           </Toolbar>
         </Container>
       </AppBar>
 
       <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, flexGrow: 1 }}>
-        <Box hidden={section !== 'courses'}>
-          <Box hidden={selectedCourseId !== undefined}>
-            <Hero />
-            {/* 관리 화면에서 바꾼 내용이 보이도록 탭을 오갈 때 목록을 다시 불러온다 */}
-            {section === 'courses' && <CourseListPage onSelect={setSelectedCourseId} />}
-          </Box>
-          {selectedCourseId !== undefined && (
-            <CourseDetailPage courseId={selectedCourseId} onBack={() => setSelectedCourseId(undefined)} />
-          )}
-        </Box>
-        {section === 'admin' && (
-          <>
-            <AdminNotice />
-            <AdminCoursePage />
-          </>
-        )}
+        <Routes>
+          <Route path="/" element={<Navigate to="/courses" replace />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/courses" element={<CourseListRoute />} />
+          <Route path="/courses/:courseId" element={<CourseDetailRoute />} />
+          <Route
+            path="/my/enrollments"
+            element={
+              <RequireAuth>
+                <MyEnrollmentsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/courses"
+            element={
+              <RequireAuth admin>
+                <AdminCoursePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/sessions/:sessionId/roster"
+            element={
+              <RequireAuth admin>
+                <RosterRoute />
+              </RequireAuth>
+            }
+          />
+          <Route path="*" element={<Navigate to="/courses" replace />} />
+        </Routes>
       </Container>
 
       <Box component="footer" sx={{ borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>

@@ -23,6 +23,13 @@ import type { RequestArgs } from './base';
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError, operationServerMap } from './base';
 
+export interface CompletionRequest {
+    'employeeIds': Array<number>;
+}
+export interface CompletionResult {
+    'completed'?: Array<number>;
+    'failed'?: Array<Failure>;
+}
 export interface CourseDetailResponse {
     'id'?: number;
     'title'?: string;
@@ -59,9 +66,61 @@ export const CourseSummaryResponseStatusEnum = {
 
 export type CourseSummaryResponseStatusEnum = typeof CourseSummaryResponseStatusEnum[keyof typeof CourseSummaryResponseStatusEnum];
 
+export interface EnrollmentResponse {
+    'id'?: number;
+    'sessionId'?: number;
+    'courseId'?: number;
+    'employeeId'?: number;
+    'status'?: EnrollmentResponseStatusEnum;
+    'enrolledAt'?: string;
+}
+
+export const EnrollmentResponseStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+
+export type EnrollmentResponseStatusEnum = typeof EnrollmentResponseStatusEnum[keyof typeof EnrollmentResponseStatusEnum];
+
+export interface Failure {
+    'employeeId'?: number;
+    'reason'?: string;
+}
 export interface HealthResponse {
     'status'?: string;
 }
+export interface LoginRequest {
+    'employeeNo': string;
+    'password': string;
+}
+export interface LoginResponse {
+    'accessToken'?: string;
+    'expiresIn'?: number;
+    'user'?: UserResponse;
+}
+export interface MyEnrollmentResponse {
+    'enrollmentId'?: number;
+    'sessionId'?: number;
+    'courseId'?: number;
+    'courseTitle'?: string;
+    'startDate'?: string;
+    'place'?: string;
+    'status'?: MyEnrollmentResponseStatusEnum;
+    'waitingNo'?: number;
+    'enrolledAt'?: string;
+}
+
+export const MyEnrollmentResponseStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+
+export type MyEnrollmentResponseStatusEnum = typeof MyEnrollmentResponseStatusEnum[keyof typeof MyEnrollmentResponseStatusEnum];
+
 export interface PageResponseCourseSummaryResponse {
     'content'?: Array<CourseSummaryResponse>;
     'page'?: number;
@@ -75,6 +134,35 @@ export interface ProblemDetail {
     'detail'?: string;
     'instance'?: string;
     'properties'?: { [key: string]: any | null; };
+}
+export interface RosterEntry {
+    'enrollmentId'?: number;
+    'employeeId'?: number;
+    'employeeNo'?: string;
+    'name'?: string;
+    'department'?: string;
+    'status'?: RosterEntryStatusEnum;
+    'waitingNo'?: number;
+}
+
+export const RosterEntryStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+
+export type RosterEntryStatusEnum = typeof RosterEntryStatusEnum[keyof typeof RosterEntryStatusEnum];
+
+export interface RosterResponse {
+    'sessionId'?: number;
+    'courseId'?: number;
+    'courseTitle'?: string;
+    'startDate'?: string;
+    'place'?: string;
+    'capacity'?: number;
+    'confirmed'?: Array<RosterEntry>;
+    'waiting'?: Array<RosterEntry>;
 }
 export interface SessionRequest {
     'startDate': string;
@@ -96,6 +184,188 @@ export const SessionResponseStatusEnum = {
 } as const;
 
 export type SessionResponseStatusEnum = typeof SessionResponseStatusEnum[keyof typeof SessionResponseStatusEnum];
+
+export interface UserResponse {
+    'employeeId'?: number;
+    'employeeNo'?: string;
+    'name'?: string;
+    'department'?: string;
+    'role'?: UserResponseRoleEnum;
+}
+
+export const UserResponseRoleEnum = {
+    Employee: 'EMPLOYEE',
+    Admin: 'ADMIN',
+} as const;
+
+export type UserResponseRoleEnum = typeof UserResponseRoleEnum[keyof typeof UserResponseRoleEnum];
+
+
+/**
+ * AuthApi - axios parameter creator
+ */
+export const AuthApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 
+         * @summary 현재 로그인한 사용자 정보를 조회한다
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMe: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = '*/*,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 토큰은 60분 동안 유효하다. 이후 요청에 Authorization: Bearer {accessToken} 헤더로 보낸다.
+         * @summary 사번과 비밀번호로 로그인해 액세스 토큰(JWT)을 받는다
+         * @param {LoginRequest} loginRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        login: async (loginRequest: LoginRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'loginRequest' is not null or undefined
+            assertParamExists('login', 'loginRequest', loginRequest)
+            const localVarPath = `/api/auth/login`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(loginRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * AuthApi - functional programming interface
+ */
+export const AuthApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = AuthApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 
+         * @summary 현재 로그인한 사용자 정보를 조회한다
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMe(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMe(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AuthApi.getMe']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 토큰은 60분 동안 유효하다. 이후 요청에 Authorization: Bearer {accessToken} 헤더로 보낸다.
+         * @summary 사번과 비밀번호로 로그인해 액세스 토큰(JWT)을 받는다
+         * @param {LoginRequest} loginRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async login(loginRequest: LoginRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<LoginResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.login(loginRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AuthApi.login']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * AuthApi - factory interface
+ */
+export const AuthApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = AuthApiFp(configuration)
+    return {
+        /**
+         * 
+         * @summary 현재 로그인한 사용자 정보를 조회한다
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMe(options?: RawAxiosRequestConfig): AxiosPromise<UserResponse> {
+            return localVarFp.getMe(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 토큰은 60분 동안 유효하다. 이후 요청에 Authorization: Bearer {accessToken} 헤더로 보낸다.
+         * @summary 사번과 비밀번호로 로그인해 액세스 토큰(JWT)을 받는다
+         * @param {LoginRequest} loginRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        login(loginRequest: LoginRequest, options?: RawAxiosRequestConfig): AxiosPromise<LoginResponse> {
+            return localVarFp.login(loginRequest, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * AuthApi - object-oriented interface
+ */
+export class AuthApi extends BaseAPI {
+    /**
+     * 
+     * @summary 현재 로그인한 사용자 정보를 조회한다
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMe(options?: RawAxiosRequestConfig) {
+        return AuthApiFp(this.configuration).getMe(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 토큰은 60분 동안 유효하다. 이후 요청에 Authorization: Bearer {accessToken} 헤더로 보낸다.
+     * @summary 사번과 비밀번호로 로그인해 액세스 토큰(JWT)을 받는다
+     * @param {LoginRequest} loginRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public login(loginRequest: LoginRequest, options?: RawAxiosRequestConfig) {
+        return AuthApiFp(this.configuration).login(loginRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
 
 
 /**
@@ -331,6 +601,10 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Content-Type'] = 'application/json';
             localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
 
@@ -366,6 +640,10 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
 
@@ -405,6 +683,10 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
             localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -437,6 +719,10 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             localVarHeaderParameter['Content-Type'] = 'application/json';
             localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
@@ -476,6 +762,10 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             localVarHeaderParameter['Content-Type'] = 'application/json';
             localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
@@ -519,6 +809,10 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
             localVarHeaderParameter['Content-Type'] = 'application/json';
             localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
@@ -781,6 +1075,296 @@ export class CourseAdminApi extends BaseAPI {
 
 
 /**
+ * EnrollmentApi - axios parameter creator
+ */
+export const EnrollmentApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+         * @summary 회차에 수강 신청한다
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        enroll: async (sessionId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('enroll', 'sessionId', sessionId)
+            const localVarPath = `/api/v1/sessions/{sessionId}/enrollments`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = '*/*,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * EnrollmentApi - functional programming interface
+ */
+export const EnrollmentApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = EnrollmentApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+         * @summary 회차에 수강 신청한다
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async enroll(sessionId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnrollmentResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.enroll(sessionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['EnrollmentApi.enroll']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * EnrollmentApi - factory interface
+ */
+export const EnrollmentApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = EnrollmentApiFp(configuration)
+    return {
+        /**
+         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+         * @summary 회차에 수강 신청한다
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        enroll(sessionId: number, options?: RawAxiosRequestConfig): AxiosPromise<EnrollmentResponse> {
+            return localVarFp.enroll(sessionId, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * EnrollmentApi - object-oriented interface
+ */
+export class EnrollmentApi extends BaseAPI {
+    /**
+     * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+     * @summary 회차에 수강 신청한다
+     * @param {number} sessionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public enroll(sessionId: number, options?: RawAxiosRequestConfig) {
+        return EnrollmentApiFp(this.configuration).enroll(sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+
+/**
+ * EnrollmentAdminApi - axios parameter creator
+ */
+export const EnrollmentAdminApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 확정(CONFIRMED)만 수료(COMPLETED)로 바꾼다. 대기·취소·이미 수료·신청 없음은 처리하지 않고 failed에 사유를 담는다 (일부만 처리돼도 200). 회차 시작일 전이면 409 SESSION_NOT_STARTED.
+         * @summary 확정자를 수료 처리한다
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        completeEnrollments: async (sessionId: number, completionRequest: CompletionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('completeEnrollments', 'sessionId', sessionId)
+            // verify required parameter 'completionRequest' is not null or undefined
+            assertParamExists('completeEnrollments', 'completionRequest', completionRequest)
+            const localVarPath = `/api/admin/sessions/{sessionId}/completions`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = '*/*,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(completionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 확정자(수료 포함, 신청순)와 대기자(대기 순번 순)를 사번·이름과 함께 준다.
+         * @summary 회차 명단을 조회한다
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRoster: async (sessionId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('getRoster', 'sessionId', sessionId)
+            const localVarPath = `/api/admin/sessions/{sessionId}/roster`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * EnrollmentAdminApi - functional programming interface
+ */
+export const EnrollmentAdminApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = EnrollmentAdminApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 확정(CONFIRMED)만 수료(COMPLETED)로 바꾼다. 대기·취소·이미 수료·신청 없음은 처리하지 않고 failed에 사유를 담는다 (일부만 처리돼도 200). 회차 시작일 전이면 409 SESSION_NOT_STARTED.
+         * @summary 확정자를 수료 처리한다
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async completeEnrollments(sessionId: number, completionRequest: CompletionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CompletionResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.completeEnrollments(sessionId, completionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['EnrollmentAdminApi.completeEnrollments']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 확정자(수료 포함, 신청순)와 대기자(대기 순번 순)를 사번·이름과 함께 준다.
+         * @summary 회차 명단을 조회한다
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRoster(sessionId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RosterResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRoster(sessionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['EnrollmentAdminApi.getRoster']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * EnrollmentAdminApi - factory interface
+ */
+export const EnrollmentAdminApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = EnrollmentAdminApiFp(configuration)
+    return {
+        /**
+         * 확정(CONFIRMED)만 수료(COMPLETED)로 바꾼다. 대기·취소·이미 수료·신청 없음은 처리하지 않고 failed에 사유를 담는다 (일부만 처리돼도 200). 회차 시작일 전이면 409 SESSION_NOT_STARTED.
+         * @summary 확정자를 수료 처리한다
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        completeEnrollments(sessionId: number, completionRequest: CompletionRequest, options?: RawAxiosRequestConfig): AxiosPromise<CompletionResult> {
+            return localVarFp.completeEnrollments(sessionId, completionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 확정자(수료 포함, 신청순)와 대기자(대기 순번 순)를 사번·이름과 함께 준다.
+         * @summary 회차 명단을 조회한다
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRoster(sessionId: number, options?: RawAxiosRequestConfig): AxiosPromise<RosterResponse> {
+            return localVarFp.getRoster(sessionId, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * EnrollmentAdminApi - object-oriented interface
+ */
+export class EnrollmentAdminApi extends BaseAPI {
+    /**
+     * 확정(CONFIRMED)만 수료(COMPLETED)로 바꾼다. 대기·취소·이미 수료·신청 없음은 처리하지 않고 failed에 사유를 담는다 (일부만 처리돼도 200). 회차 시작일 전이면 409 SESSION_NOT_STARTED.
+     * @summary 확정자를 수료 처리한다
+     * @param {number} sessionId 
+     * @param {CompletionRequest} completionRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public completeEnrollments(sessionId: number, completionRequest: CompletionRequest, options?: RawAxiosRequestConfig) {
+        return EnrollmentAdminApiFp(this.configuration).completeEnrollments(sessionId, completionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 확정자(수료 포함, 신청순)와 대기자(대기 순번 순)를 사번·이름과 함께 준다.
+     * @summary 회차 명단을 조회한다
+     * @param {number} sessionId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRoster(sessionId: number, options?: RawAxiosRequestConfig) {
+        return EnrollmentAdminApiFp(this.configuration).getRoster(sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+
+/**
  * HealthApi - axios parameter creator
  */
 export const HealthApiAxiosParamCreator = function (configuration?: Configuration) {
@@ -872,5 +1456,118 @@ export class HealthApi extends BaseAPI {
     }
 }
 
+
+
+/**
+ * MyEnrollmentApi - axios parameter creator
+ */
+export const MyEnrollmentApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 과정 제목, 회차 시작일·장소, 상태, 대기 순번(대기일 때만)을 준다. 페이지 없이 전체 목록이다.
+         * @summary 로그인한 사원의 신청 내역을 최근 신청순으로 조회한다
+         * @param {GetMyEnrollmentsStatusEnum} [status] 이 상태만 조회. 생략하면 전체
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyEnrollments: async (status?: GetMyEnrollmentsStatusEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me/enrollments`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+            localVarHeaderParameter['Accept'] = '*/*,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * MyEnrollmentApi - functional programming interface
+ */
+export const MyEnrollmentApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = MyEnrollmentApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 과정 제목, 회차 시작일·장소, 상태, 대기 순번(대기일 때만)을 준다. 페이지 없이 전체 목록이다.
+         * @summary 로그인한 사원의 신청 내역을 최근 신청순으로 조회한다
+         * @param {GetMyEnrollmentsStatusEnum} [status] 이 상태만 조회. 생략하면 전체
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyEnrollments(status?: GetMyEnrollmentsStatusEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MyEnrollmentResponse>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyEnrollments(status, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['MyEnrollmentApi.getMyEnrollments']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * MyEnrollmentApi - factory interface
+ */
+export const MyEnrollmentApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = MyEnrollmentApiFp(configuration)
+    return {
+        /**
+         * 과정 제목, 회차 시작일·장소, 상태, 대기 순번(대기일 때만)을 준다. 페이지 없이 전체 목록이다.
+         * @summary 로그인한 사원의 신청 내역을 최근 신청순으로 조회한다
+         * @param {GetMyEnrollmentsStatusEnum} [status] 이 상태만 조회. 생략하면 전체
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyEnrollments(status?: GetMyEnrollmentsStatusEnum, options?: RawAxiosRequestConfig): AxiosPromise<Array<MyEnrollmentResponse>> {
+            return localVarFp.getMyEnrollments(status, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * MyEnrollmentApi - object-oriented interface
+ */
+export class MyEnrollmentApi extends BaseAPI {
+    /**
+     * 과정 제목, 회차 시작일·장소, 상태, 대기 순번(대기일 때만)을 준다. 페이지 없이 전체 목록이다.
+     * @summary 로그인한 사원의 신청 내역을 최근 신청순으로 조회한다
+     * @param {GetMyEnrollmentsStatusEnum} [status] 이 상태만 조회. 생략하면 전체
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyEnrollments(status?: GetMyEnrollmentsStatusEnum, options?: RawAxiosRequestConfig) {
+        return MyEnrollmentApiFp(this.configuration).getMyEnrollments(status, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+export const GetMyEnrollmentsStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+export type GetMyEnrollmentsStatusEnum = typeof GetMyEnrollmentsStatusEnum[keyof typeof GetMyEnrollmentsStatusEnum];
 
 

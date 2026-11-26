@@ -50,7 +50,7 @@ const { status, data } = await apiInstance.addSession(
 
 ### Authorization
 
-No authorization required
+[bearerAuth](../README.md#bearerAuth)
 
 ### HTTP request headers
 
@@ -61,6 +61,8 @@ No authorization required
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
+|**401** | 로그인하지 않았거나 토큰이 유효하지 않음 |  -  |
+|**403** | 관리자(ADMIN)가 아님 |  -  |
 |**400** | 입력값이 잘못됨 |  -  |
 |**404** | 과정 또는 회차가 없음 |  -  |
 |**409** | 종료된 과정·회차라서 바꿀 수 없음 |  -  |
@@ -103,7 +105,7 @@ const { status, data } = await apiInstance.closeCourse(
 
 ### Authorization
 
-No authorization required
+[bearerAuth](../README.md#bearerAuth)
 
 ### HTTP request headers
 
@@ -114,6 +116,8 @@ No authorization required
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
+|**401** | 로그인하지 않았거나 토큰이 유효하지 않음 |  -  |
+|**403** | 관리자(ADMIN)가 아님 |  -  |
 |**400** | 입력값이 잘못됨 |  -  |
 |**404** | 과정 또는 회차가 없음 |  -  |
 |**409** | 종료된 과정·회차라서 바꿀 수 없음 |  -  |
@@ -159,7 +163,7 @@ const { status, data } = await apiInstance.closeSession(
 
 ### Authorization
 
-No authorization required
+[bearerAuth](../README.md#bearerAuth)
 
 ### HTTP request headers
 
@@ -170,6 +174,8 @@ No authorization required
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
+|**401** | 로그인하지 않았거나 토큰이 유효하지 않음 |  -  |
+|**403** | 관리자(ADMIN)가 아님 |  -  |
 |**400** | 입력값이 잘못됨 |  -  |
 |**404** | 과정 또는 회차가 없음 |  -  |
 |**409** | 종료된 과정·회차라서 바꿀 수 없음 |  -  |
@@ -213,7 +219,7 @@ const { status, data } = await apiInstance.createCourse(
 
 ### Authorization
 
-No authorization required
+[bearerAuth](../README.md#bearerAuth)
 
 ### HTTP request headers
 
@@ -224,6 +230,8 @@ No authorization required
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
+|**401** | 로그인하지 않았거나 토큰이 유효하지 않음 |  -  |
+|**403** | 관리자(ADMIN)가 아님 |  -  |
 |**400** | 입력값이 잘못됨 |  -  |
 |**404** | 과정 또는 회차가 없음 |  -  |
 |**409** | 종료된 과정·회차라서 바꿀 수 없음 |  -  |
@@ -270,7 +278,7 @@ const { status, data } = await apiInstance.updateCourse(
 
 ### Authorization
 
-No authorization required
+[bearerAuth](../README.md#bearerAuth)
 
 ### HTTP request headers
 
@@ -281,6 +289,8 @@ No authorization required
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
+|**401** | 로그인하지 않았거나 토큰이 유효하지 않음 |  -  |
+|**403** | 관리자(ADMIN)가 아님 |  -  |
 |**400** | 입력값이 잘못됨 |  -  |
 |**404** | 과정 또는 회차가 없음 |  -  |
 |**409** | 종료된 과정·회차라서 바꿀 수 없음 |  -  |
@@ -330,7 +340,7 @@ const { status, data } = await apiInstance.updateSession(
 
 ### Authorization
 
-No authorization required
+[bearerAuth](../README.md#bearerAuth)
 
 ### HTTP request headers
 
@@ -341,6 +351,8 @@ No authorization required
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
+|**401** | 로그인하지 않았거나 토큰이 유효하지 않음 |  -  |
+|**403** | 관리자(ADMIN)가 아님 |  -  |
 |**400** | 입력값이 잘못됨 |  -  |
 |**404** | 과정 또는 회차가 없음 |  -  |
 |**409** | 종료된 과정·회차라서 바꿀 수 없음 |  -  |

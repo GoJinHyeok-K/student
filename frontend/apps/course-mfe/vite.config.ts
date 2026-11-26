@@ -12,4 +12,12 @@ export default defineConfig({
       '/api': 'http://localhost:8080',
     },
   },
+  // 빌드 결과 확인(npm run preview)도 같은 프록시가 필요하다
+  preview: {
+    port: 3001,
+    strictPort: true,
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
 });

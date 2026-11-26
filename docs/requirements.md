@@ -71,3 +71,8 @@
   - 계정 테이블은 `employee`(V3). dev 프로필에서만 개발용 계정 3개(E1001 김사원, E1002 이사원, A0001 박관리)를 만들고, 공통 비밀번호는 환경 변수 `EDUHUB_DEV_PASSWORD`(비우면 만들지 않음). `enrollment.employee_id` FK는 인증 전 임시 id 데이터 때문에 아직 걸지 않는다
   - 남의 신청 취소는 404(존재를 숨김)로 한다. 취소 API(FR-06)를 만들 때 이 규칙과 테스트를 함께 넣는다
 - D-16: 수료 처리 규칙 (FR-08, D-03). 회차 시작일(서울 날짜) 당일부터 처리할 수 있고 그 전이면 409 `SESSION_NOT_STARTED`. 여러 명을 한 번에 처리할 때 확정(`CONFIRMED`)인 사람만 수료(`COMPLETED`)로 바꾸고, 나머지는 처리하지 않고 사유(대기 중·취소됨·이미 수료·신청 없음)를 돌려준다(일부 실패도 200). 빈 목록은 400. 명단은 확정자(수료 포함, 신청순)와 대기자(대기 순번 순)를 사번·이름·부서와 함께 보여 준다. 내 신청 내역(FR-07)은 페이지 없이 최근 신청순 전체이며, 대기 순번은 저장하지 않고 조회 때 계산한다
+- D-17: 5주차 화면은 course-mfe 하나의 앱에 로그인과 나머지 화면을 붙이고, 화면 전환은 D-09의 상태 방식 대신 React Router 경로로 한다 (`/login`, `/courses`, `/courses/:courseId`, `/my/enrollments`, `/admin/courses`, `/admin/sessions/:sessionId/roster`). 6주차 분리를 위해 폴더를 갈 곳별로 나눈다(`auth/`→shell, `pages/`→course-mfe, `enrollment/`→enrollment-mfe). 과정 상세는 신청을 직접 알지 않고 `sessionAction`으로 신청 버튼·명단 링크를 받는다 (NFR-03, NFR-07)
+  - 토큰 처리는 `src/api/http.ts`의 Axios 인스턴스 하나에서 한다. 토큰은 localStorage(`eduhub.accessToken`, `eduhub.user`)에 두고, 요청마다 Bearer를 붙인다. 401이면 토큰을 지우고 `eduhub:unauthorized` 신호를 보내 로그인 화면으로 보낸다(로그인 요청 자체의 401은 제외, 이미 로그인 화면이면 원래 가려던 곳을 덮지 않음). 403은 로그아웃하지 않는다
+  - 생성된 `*Api`는 `src/api`에서만 `new XxxApi(configuration, undefined, http)`로 만들고, 화면은 훅(`src/hooks`)을 거친다. 화면의 권한 검사(`RequireAuth`)는 안내용이고 실제 권한은 백엔드가 막는다
+  - 목록으로 돌아오면 검색어·페이지가 초기화된다(D-09의 유지 동작은 6주차 shell 라우팅 때 다시 정한다). 테스트는 3회차 결정대로 Jest를 쓴다. `npm run preview`도 `/api` 프록시를 쓴다
+  - 내 신청 내역의 취소 버튼, 신청 결과의 대기 순번 안내는 FR-05·06 API가 생기면 붙인다

@@ -1,12 +1,18 @@
+import type { ReactNode } from 'react';
 import { Alert, Box, Button, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import type { CourseDetailResponse, SessionResponse } from '@eduhub/api-client';
 import { formatDate } from '../courseLabels';
 import { CategoryBackdrop, DateBlock, EmptyState, Icon, ICONS, Meta, SectionHeader, StatusChip } from '../components/ui';
 import { useCourse } from '../hooks/useCourse';
 
+/** 회차 줄 오른쪽에 붙일 동작(신청 버튼, 명단 링크 등). reload는 과정 정보를 다시 불러온다 */
+export type SessionAction = (session: SessionResponse, course: CourseDetailResponse, reload: () => void) => ReactNode;
+
 interface CourseDetailPageProps {
   courseId: number;
   onBack: () => void;
+  /** 6주차 분리를 위해 신청(enrollment)은 이 화면이 직접 알지 않고 밖에서 넣는다 */
+  sessionAction?: SessionAction;
 }
 
 function BackButton({ onClick }: { onClick: () => void }) {
@@ -56,7 +62,7 @@ function Seats({ session }: { session: SessionResponse }) {
   );
 }
 
-function SessionItem({ session, index }: { session: SessionResponse; index: number }) {
+function SessionItem({ session, index, action }: { session: SessionResponse; index: number; action?: ReactNode }) {
   const open = session.status === 'OPEN';
   return (
     <Paper
@@ -91,6 +97,7 @@ function SessionItem({ session, index }: { session: SessionResponse; index: numb
         </Box>
       </Stack>
       <Seats session={session} />
+      {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
     </Paper>
   );
 }
@@ -153,8 +160,8 @@ function DetailSkeleton() {
 }
 
 /** 과정 상세 화면 (FR-02). 데이터는 useCourse로만 가져오고 courseApi를 직접 부르지 않는다. */
-export function CourseDetailPage({ courseId, onBack }: CourseDetailPageProps) {
-  const { data, loading, error, notFound } = useCourse(courseId);
+export function CourseDetailPage({ courseId, onBack, sessionAction }: CourseDetailPageProps) {
+  const { data, loading, error, notFound, reload } = useCourse(courseId);
 
   if (loading) {
     return (
@@ -190,7 +197,7 @@ export function CourseDetailPage({ courseId, onBack }: CourseDetailPageProps) {
       ) : (
         <Stack component="ul" aria-label="회차 일정" spacing={1.5} sx={{ p: 0, m: 0 }}>
           {sessions.map((s, i) => (
-            <SessionItem key={s.id} session={s} index={i} />
+            <SessionItem key={s.id} session={s} index={i} action={sessionAction?.(s, data, reload)} />
           ))}
         </Stack>
       )}
