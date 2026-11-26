@@ -23,3 +23,9 @@ springdoc:
     path: /api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+# NFR-03, D-15: JWT(HS256). 비밀키는 환경 변수로만 받는다 (32바이트 이상). 저장소에 값을 쓰지 않는다
+eduhub:
+  jwt:
+    secret: ${EDUHUB_JWT_SECRET}
+    ttl: 60m

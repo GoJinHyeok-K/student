@@ -1,5 +1,7 @@
 package com.example.eduhub.course.controller;
 
+import static com.example.eduhub.support.TestAuth.admin;
+import static com.example.eduhub.support.TestAuth.employee;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -15,18 +17,21 @@ import com.example.eduhub.course.dto.CourseRequest;
 import com.example.eduhub.course.dto.SessionRequest;
 import com.example.eduhub.course.dto.SessionResponse;
 import com.example.eduhub.course.service.CourseCommandService;
+import com.example.eduhub.support.WebSecurityTestConfig;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 @WebMvcTest(CourseAdminController.class)
+@Import(WebSecurityTestConfig.class)
 class CourseAdminControllerTest {
 
   @Autowired private MockMvcTester mvc;
@@ -44,6 +49,7 @@ class CourseAdminControllerTest {
 
     assertThat(
             mvc.post()
+                .with(admin(1L))
                 .uri("/api/v1/admin/courses")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -64,6 +70,7 @@ class CourseAdminControllerTest {
   void createCourseRejectsBlankTitle() {
     assertThat(
             mvc.post()
+                .with(admin(1L))
                 .uri("/api/v1/admin/courses")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -83,6 +90,7 @@ class CourseAdminControllerTest {
 
     assertThat(
             mvc.put()
+                .with(admin(1L))
                 .uri("/api/v1/admin/courses/7")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -105,7 +113,7 @@ class CourseAdminControllerTest {
         .willReturn(
             new CourseDetailResponse(7L, "JPA", "개발", null, CourseStatus.CLOSED, List.of()));
 
-    assertThat(mvc.post().uri("/api/v1/admin/courses/7/close"))
+    assertThat(mvc.post().with(admin(1L)).uri("/api/v1/admin/courses/7/close"))
         .hasStatusOk()
         .bodyJson()
         .isLenientlyEqualTo("{\"status\":\"CLOSED\"}");
@@ -122,6 +130,7 @@ class CourseAdminControllerTest {
 
     assertThat(
             mvc.post()
+                .with(admin(1L))
                 .uri("/api/v1/admin/courses/7/sessions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -141,6 +150,7 @@ class CourseAdminControllerTest {
   void addSessionValidatesInput() {
     assertThat(
             mvc.post()
+                .with(admin(1L))
                 .uri("/api/v1/admin/courses/7/sessions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -158,6 +168,7 @@ class CourseAdminControllerTest {
 
     assertThat(
             mvc.put()
+                .with(admin(1L))
                 .uri("/api/v1/admin/courses/7/sessions/3")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -175,7 +186,32 @@ class CourseAdminControllerTest {
     given(courseCommandService.closeSession(7L, 99L))
         .willThrow(new NotFoundException("회차를 찾을 수 없습니다"));
 
-    assertThat(mvc.post().uri("/api/v1/admin/courses/7/sessions/99/close"))
+    assertThat(mvc.post().with(admin(1L)).uri("/api/v1/admin/courses/7/sessions/99/close"))
         .hasStatus(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName("과정 등록: 로그인하지 않으면 401, 사원이면 403 ProblemDetail이고 서비스를 부르지 않는다 (NFR-03)")
+  void createCourseRequiresAdmin() {
+    String body =
+        """
+        {"title":"JPA 기초","category":"개발","description":"설명"}
+        """;
+    assertThat(
+            mvc.post()
+                .uri("/api/v1/admin/courses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .hasStatus(HttpStatus.UNAUTHORIZED)
+        .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    assertThat(
+            mvc.post()
+                .with(employee(2L))
+                .uri("/api/v1/admin/courses")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .hasStatus(HttpStatus.FORBIDDEN)
+        .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    verifyNoInteractions(courseCommandService);
   }
 }

@@ -1,5 +1,6 @@
 package com.example.eduhub.course.controller;
 
+import com.example.eduhub.common.config.OpenApiConfig;
 import com.example.eduhub.course.dto.CourseDetailResponse;
 import com.example.eduhub.course.dto.CourseRequest;
 import com.example.eduhub.course.dto.SessionRequest;
@@ -9,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -24,12 +26,27 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 관리자용 과정·회차 등록, 수정, 종료 API (FR-03).
  *
- * <p>목록·상세 조회는 {@link CourseController}를 같이 쓴다. ADMIN 권한 검사는 인증(D-04)을 붙일 때 {@code
- * /api/v1/admin/**} 경로 규칙으로 건다 (D-10).
+ * <p>목록·상세 조회는 {@link CourseController}를 같이 쓴다. ADMIN 권한 검사는 SecurityConfig의 {@code
+ * /api/v1/admin/**} 경로 규칙이 한다 (D-10, D-15).
  */
 @Tag(name = "CourseAdmin", description = "교육과정 관리 (관리자)")
+@SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 @RestController
 @RequestMapping("/api/v1/admin/courses")
+@ApiResponse(
+    responseCode = "401",
+    description = "로그인하지 않았거나 토큰이 유효하지 않음",
+    content =
+        @Content(
+            mediaType = "application/problem+json",
+            schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(
+    responseCode = "403",
+    description = "관리자(ADMIN)가 아님",
+    content =
+        @Content(
+            mediaType = "application/problem+json",
+            schema = @Schema(implementation = ProblemDetail.class)))
 @ApiResponse(
     responseCode = "400",
     description = "입력값이 잘못됨",

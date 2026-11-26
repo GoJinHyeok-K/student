@@ -63,3 +63,11 @@
   - CI를 붙일 때는 CI의 PostgreSQL 서비스 컨테이너를 테스트 DB로 쓴다. 그때 Testcontainers로 바꿀지 다시 정한다 (NFR-01, NFR-05, NFR-06)
 - D-13: 수강 신청 정책. 시작일 전날까지 신청할 수 있고(`CourseSession.isEnrollableOn`, 기준 시각은 `ClockConfig`의 `Asia/Seoul` Clock), 정원이 차면 지금은 409 `SESSION_FULL`로 거절한다(FR-05에서 대기 저장). 확정 인원은 `course_session.confirmed_count`로 세고 회차 행 비관적 락 안에서만 바꾼다. 락 대기는 hikari `connection-init-sql: SET lock_timeout = '3s'`로 3초로 제한하고, 초과하면 503 `LOCK_TIMEOUT`이다. 중복 방지는 `(session_id, employee_id)` 부분 유일 인덱스(`CONFIRMED`, `WAITING`)로 보장하며 중복이면 409 `ALREADY_ENROLLED`이다. 409 ProblemDetail에는 `code` 속성(`SESSION_CLOSED`, `ENROLLMENT_CLOSED`, `ALREADY_ENROLLED`, `SESSION_FULL`)을 담는다 (FR-04, NFR-01)
 - D-14: 인증 전 임시로 `X-Employee-Id` 헤더로 신청자를 받는다. 누구나 남의 id로 신청할 수 있으므로 운영 배포 전에 반드시 인증으로 바꾼다 (NFR-03)
+- D-15: 인증은 D-04의 서버 세션 쿠키 대신 **JWT(Bearer) + 상태 없는 서버(STATELESS)**로 바꾼다. 6주차에 여러 앱(MFE)이 같은 API를 부르므로 요청마다 `Authorization` 헤더 하나로 확인한다. 역할은 `EMPLOYEE`/`ADMIN`(D-04의 USER는 EMPLOYEE). D-14의 임시 헤더 `X-Employee-Id`는 없앤다 (NFR-03)
+  - 로그인: `POST /api/auth/login {employeeNo, password}` → `{accessToken, expiresIn, user}`. 사번이 없든 비밀번호가 틀리든 같은 401(같은 메시지, 없는 사번도 해시 비교). 비밀번호는 BCrypt. 현재 사용자는 `GET /api/me`. 회원가입·비밀번호 변경·리프레시 토큰은 범위 밖(만료되면 다시 로그인)
+  - 토큰: HS256, 만료 60분, `sub`=사원 id, `role` 클레임. 비밀키는 환경 변수 `EDUHUB_JWT_SECRET`(32바이트 이상, 짧으면 기동 실패)로만 받고 저장소에 두지 않는다. 테스트 프로필만 테스트 전용 값을 `application-test.yml`에 둔다
+  - 발급·검증은 Spring Security 리소스 서버(`JwtEncoder`/`JwtDecoder`)를 쓰고 토큰을 직접 파싱하는 필터를 만들지 않는다. 컨트롤러는 사용자를 `CurrentUser.from(jwt)`로만 꺼낸다(요청 값의 사원 id를 믿지 않는다)
+  - 권한(`SecurityConfig`): 공개 = 로그인, `GET /api/v1/courses/**`, `GET /api/health`, OpenAPI 문서. ADMIN = `/api/v1/admin/**`(FR-03, D-10), GET 외 `/api/v1/courses/**`, `/api/admin/**`(FR-08). 나머지는 로그인 필요. CSRF 끔(쿠키를 쓰지 않음), 401·403도 ProblemDetail
+  - 계정 테이블은 `employee`(V3). dev 프로필에서만 개발용 계정 3개(E1001 김사원, E1002 이사원, A0001 박관리)를 만들고, 공통 비밀번호는 환경 변수 `EDUHUB_DEV_PASSWORD`(비우면 만들지 않음). `enrollment.employee_id` FK는 인증 전 임시 id 데이터 때문에 아직 걸지 않는다
+  - 남의 신청 취소는 404(존재를 숨김)로 한다. 취소 API(FR-06)를 만들 때 이 규칙과 테스트를 함께 넣는다
+- D-16: 수료 처리 규칙 (FR-08, D-03). 회차 시작일(서울 날짜) 당일부터 처리할 수 있고 그 전이면 409 `SESSION_NOT_STARTED`. 여러 명을 한 번에 처리할 때 확정(`CONFIRMED`)인 사람만 수료(`COMPLETED`)로 바꾸고, 나머지는 처리하지 않고 사유(대기 중·취소됨·이미 수료·신청 없음)를 돌려준다(일부 실패도 200). 빈 목록은 400. 명단은 확정자(수료 포함, 신청순)와 대기자(대기 순번 순)를 사번·이름·부서와 함께 보여 준다. 내 신청 내역(FR-07)은 페이지 없이 최근 신청순 전체이며, 대기 순번은 저장하지 않고 조회 때 계산한다

@@ -19,3 +19,8 @@ logging:
   level:
     org.hibernate.SQL: debug
     org.hibernate.orm.jdbc.bind: trace
+
+# D-15: dev 프로필에서만 개발용 계정 3개(사원 2, 관리자 1)를 만든다. 공통 비밀번호는 환경 변수로 받는다
+eduhub:
+  dev:
+    password: ${EDUHUB_DEV_PASSWORD:}

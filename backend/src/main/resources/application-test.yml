@@ -16,3 +16,8 @@ spring:
 logging:
   level:
     org.hibernate.SQL: warn
+
+# 테스트 전용 JWT 키. 운영 비밀이 아니다 (환경 변수가 있으면 그것을 쓴다)
+eduhub:
+  jwt:
+    secret: ${EDUHUB_JWT_SECRET:test-only-jwt-secret-not-for-production-0123456789}

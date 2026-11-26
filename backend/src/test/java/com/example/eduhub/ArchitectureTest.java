@@ -21,6 +21,7 @@ class ArchitectureTest {
   private static final String COURSE = "com.example.eduhub.course..";
   private static final String ENROLLMENT = "com.example.eduhub.enrollment..";
   private static final String COMMON = "com.example.eduhub.common..";
+  private static final String AUTH = "com.example.eduhub.auth..";
 
   @ArchTest
   static final ArchRule CONTROLLERS_DO_NOT_USE_REPOSITORIES =
@@ -66,7 +67,7 @@ class ArchitectureTest {
           .resideInAPackage(COMMON)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(COURSE, ENROLLMENT)
+          .resideInAnyPackage(COURSE, ENROLLMENT, AUTH)
           .allowEmptyShould(true)
           .because("common은 어느 도메인에도 의존하지 않는다");
 }
