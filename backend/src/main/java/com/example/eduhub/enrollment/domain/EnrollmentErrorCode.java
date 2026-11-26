@@ -6,5 +6,8 @@ public final class EnrollmentErrorCode {
   public static final String ENROLLMENT_CLOSED = "ENROLLMENT_CLOSED";
   public static final String ALREADY_ENROLLED = "ALREADY_ENROLLED";
 
+  /** 회차 시작일 전에는 수료 처리할 수 없다 (FR-08, D-16) */
+  public static final String SESSION_NOT_STARTED = "SESSION_NOT_STARTED";
+
   private EnrollmentErrorCode() {}
 }

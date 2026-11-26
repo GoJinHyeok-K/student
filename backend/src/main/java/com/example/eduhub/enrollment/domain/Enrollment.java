@@ -18,7 +18,7 @@ import java.util.Objects;
 /**
  * 수강 신청 (FR-04). {@link #confirm}으로만 만든다.
  *
- * <p>setter를 두지 않는다. 직원 테이블이 아직 없어 employeeId에는 FK가 없다 (D-04).
+ * <p>setter를 두지 않는다. 상태는 {@link #complete} 같은 메서드로만 바꾼다. employeeId에는 아직 FK가 없다 (V3 주석).
  */
 @Entity
 @Table(name = "enrollment")
@@ -56,6 +56,14 @@ public class Enrollment {
   /** 자리를 확정받은(CONFIRMED) 신청을 만든다. 좌석 예약은 호출자가 먼저 한다. */
   public static Enrollment confirm(CourseSession session, Long employeeId, OffsetDateTime now) {
     return new Enrollment(session, employeeId, EnrollmentStatus.CONFIRMED, now);
+  }
+
+  /** 수료 처리 (FR-08). 확정(CONFIRMED)만 수료할 수 있다. 시작일 검사는 호출자(RosterService)가 한다 */
+  public void complete() {
+    if (status != EnrollmentStatus.CONFIRMED) {
+      throw new IllegalStateException("확정된 신청만 수료 처리할 수 있습니다: status=" + status);
+    }
+    this.status = EnrollmentStatus.COMPLETED;
   }
 
   public Long getId() {
