@@ -58,6 +58,32 @@ public class Enrollment {
     return new Enrollment(session, employeeId, EnrollmentStatus.CONFIRMED, now);
   }
 
+  /** 정원이 차서 기다리는(WAITING) 신청을 만든다 (FR-05). 대기 상한 검사는 호출자가 회차 락 안에서 한다. */
+  public static Enrollment waiting(CourseSession session, Long employeeId, OffsetDateTime now) {
+    return new Enrollment(session, employeeId, EnrollmentStatus.WAITING, now);
+  }
+
+  /** 진행 중인 신청(확정·대기)인지. 취소할 수 있는 상태다 */
+  public boolean isActive() {
+    return status == EnrollmentStatus.CONFIRMED || status == EnrollmentStatus.WAITING;
+  }
+
+  /** 신청을 취소한다 (FR-06). 좌석 반납·대기자 승급은 호출자(EnrollmentCommandService)가 회차 락 안에서 한다 */
+  public void cancel() {
+    if (!isActive()) {
+      throw new IllegalStateException("진행 중인 신청만 취소할 수 있습니다: status=" + status);
+    }
+    this.status = EnrollmentStatus.CANCELLED;
+  }
+
+  /** 대기자를 확정으로 올린다 (FR-06 자동 승급). 취소된 좌석을 그대로 이어받는다 */
+  public void promote() {
+    if (status != EnrollmentStatus.WAITING) {
+      throw new IllegalStateException("대기 중인 신청만 확정할 수 있습니다: status=" + status);
+    }
+    this.status = EnrollmentStatus.CONFIRMED;
+  }
+
   /** 수료 처리 (FR-08). 확정(CONFIRMED)만 수료할 수 있다. 시작일 검사는 호출자(RosterService)가 한다 */
   public void complete() {
     if (status != EnrollmentStatus.CONFIRMED) {

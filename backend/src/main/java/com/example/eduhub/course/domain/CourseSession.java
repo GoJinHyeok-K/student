@@ -91,6 +91,23 @@ public class CourseSession {
     confirmedCount++;
   }
 
+  /**
+   * 확정 취소로 좌석 하나를 돌려준다 (FR-06). 대기자가 있으면 좌석을 돌려주지 않고 대기자를 확정한다.
+   *
+   * <p>회차 행 락을 잡은 트랜잭션에서만 부른다 (NFR-01).
+   */
+  public void releaseSeat() {
+    if (confirmedCount <= 0) {
+      throw new IllegalStateException("확정 인원이 0인 회차의 좌석을 돌려줄 수 없습니다: id=" + id);
+    }
+    confirmedCount--;
+  }
+
+  /** 대기 인원 상한 = 정원의 50%, 소수점 올림 (D-02, D-18). 정원 1명이면 대기 1명 */
+  public int getWaitlistLimit() {
+    return (capacity + 1) / 2;
+  }
+
   /** 시작일 전날까지만 신청할 수 있다 (D-13). */
   public boolean isEnrollableOn(LocalDate today) {
     return today.isBefore(startDate);

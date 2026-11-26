@@ -173,14 +173,94 @@ class EnrollmentCommandServiceTest {
   }
 
   @Test
-  @DisplayName("S8: 정원 1인 회차에 두 번째 사람은 409 SESSION_FULL이고 확정 인원은 1")
-  void enrollFull() {
+  @DisplayName("S8: 정원이 차면 대기(WAITING) 1번으로 받고 확정 인원은 그대로다 (FR-05)")
+  void enrollFullBecomesWaiting() {
     CourseSession session = newSession(START, 1);
     service.enroll(session.getId(), EMPLOYEE);
 
-    assertConflict(
-        () -> service.enroll(session.getId(), 1002L), CourseSessionErrorCode.SESSION_FULL);
+    EnrollmentResponse waiting = service.enroll(session.getId(), 1002L);
+
+    assertThat(waiting.status()).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(waiting.waitingNo()).isEqualTo(1);
     assertThat(reloadedConfirmedCount(session.getId())).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("S8-2: 대기는 정원의 50%(올림)까지. 정원 3이면 대기 2명, 그다음은 409 SESSION_FULL (D-02, D-18)")
+  void waitlistLimit() {
+    CourseSession session = newSession(START, 3);
+    for (long i = 0; i < 3; i++) {
+      service.enroll(session.getId(), 2000L + i);
+    }
+    assertThat(service.enroll(session.getId(), 3001L).waitingNo()).isEqualTo(1);
+    assertThat(service.enroll(session.getId(), 3002L).waitingNo()).isEqualTo(2);
+
+    assertConflict(
+        () -> service.enroll(session.getId(), 3003L), CourseSessionErrorCode.SESSION_FULL);
+    assertThat(enrollmentRows(session.getId())).isEqualTo(5);
+  }
+
+  @Test
+  @DisplayName("C1: 확정을 취소하면 대기 1순위가 확정되고 확정 인원은 그대로다 (FR-06)")
+  void cancelPromotesFirstWaiting() {
+    CourseSession session = newSession(START, 1);
+    EnrollmentResponse mine = service.enroll(session.getId(), EMPLOYEE);
+    EnrollmentResponse first = service.enroll(session.getId(), 1002L);
+
+    service.cancel(mine.id(), EMPLOYEE);
+
+    em.flush();
+    em.clear();
+    assertThat(enrollmentRepository.findById(mine.id()).orElseThrow().getStatus())
+        .isEqualTo(EnrollmentStatus.CANCELLED);
+    assertThat(enrollmentRepository.findById(first.id()).orElseThrow().getStatus())
+        .isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(reloadedConfirmedCount(session.getId())).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("C2: 대기자가 없으면 확정 취소 시 좌석을 돌려준다. 대기를 취소하면 확정 인원은 그대로다")
+  void cancelReleasesSeatOrKeepsIt() {
+    // newSession은 같은 과정에 회차를 붙이므로, em.clear() 전에 두 회차를 모두 만든다
+    CourseSession open = newSession(START, 10);
+    CourseSession full = newSession(START.plusDays(1), 1);
+    EnrollmentResponse confirmed = service.enroll(open.getId(), EMPLOYEE);
+    service.cancel(confirmed.id(), EMPLOYEE);
+    assertThat(reloadedConfirmedCount(open.getId())).isZero();
+
+    service.enroll(full.getId(), 1002L);
+    EnrollmentResponse waiting = service.enroll(full.getId(), EMPLOYEE);
+    service.cancel(waiting.id(), EMPLOYEE);
+    assertThat(reloadedConfirmedCount(full.getId())).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("C3: 남의 신청이나 없는 신청은 404, 이미 취소한 신청은 409 NOT_CANCELLABLE")
+  void cancelRules() {
+    CourseSession session = newSession(START, 10);
+    EnrollmentResponse mine = service.enroll(session.getId(), EMPLOYEE);
+
+    assertThatThrownBy(() -> service.cancel(mine.id(), 1002L))
+        .isInstanceOf(NotFoundException.class);
+    assertThatThrownBy(() -> service.cancel(999_999L, EMPLOYEE))
+        .isInstanceOf(NotFoundException.class);
+
+    service.cancel(mine.id(), EMPLOYEE);
+    assertConflict(() -> service.cancel(mine.id(), EMPLOYEE), EnrollmentErrorCode.NOT_CANCELLABLE);
+  }
+
+  @Test
+  @DisplayName("C4: 회차 시작일 당일에는 취소할 수 없다 409 CANCEL_CLOSED (D-01)")
+  void cancelAfterDeadline() {
+    CourseSession session = newSession(LocalDate.of(2026, 11, 13), 10); // 오늘(11-12) 신청, 내일 시작
+    EnrollmentResponse mine = service.enroll(session.getId(), EMPLOYEE);
+    em.createNativeQuery("update course_session set start_date = :d where id = :id")
+        .setParameter("d", LocalDate.of(2026, 11, 12))
+        .setParameter("id", session.getId())
+        .executeUpdate();
+    em.clear();
+
+    assertConflict(() -> service.cancel(mine.id(), EMPLOYEE), EnrollmentErrorCode.CANCEL_CLOSED);
   }
 
   @Test

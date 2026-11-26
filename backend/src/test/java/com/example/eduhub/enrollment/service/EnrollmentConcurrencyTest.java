@@ -79,29 +79,31 @@ class EnrollmentConcurrencyTest {
   }
 
   @Test
-  @DisplayName("T1 정원 1에 서로 다른 100명이 동시에 신청하면 1명만 성공하고 99명은 SESSION_FULL이다")
+  @DisplayName("T1 정원 1에 서로 다른 100명이 동시에 신청하면 확정 1명, 대기 1명이고 98명은 SESSION_FULL이다")
   void capacityOne_hundredDifferentEmployees() {
     prepareSession(1);
 
     Map<String, Integer> result =
         runConcurrently(100, i -> () -> enrollmentCommandService.enroll(sessionId, 1000L + i));
 
-    assertThat(result).containsOnly(Map.entry(SUCCESS, 1), Map.entry(SESSION_FULL, 99));
+    assertThat(result).containsOnly(Map.entry(SUCCESS, 2), Map.entry(SESSION_FULL, 98));
     assertThat(confirmedCount()).isEqualTo(1);
     assertThat(confirmedRows()).isEqualTo(1);
+    assertThat(waitingRows()).isEqualTo(1);
   }
 
   @Test
-  @DisplayName("T2 정원 10에 서로 다른 100명이 동시에 신청하면 10명만 성공하고 90명은 SESSION_FULL이다")
+  @DisplayName("T2 정원 10에 서로 다른 100명이 동시에 신청하면 확정 10명, 대기 5명이고 85명은 SESSION_FULL이다")
   void capacityTen_hundredDifferentEmployees() {
     prepareSession(10);
 
     Map<String, Integer> result =
         runConcurrently(100, i -> () -> enrollmentCommandService.enroll(sessionId, 1000L + i));
 
-    assertThat(result).containsOnly(Map.entry(SUCCESS, 10), Map.entry(SESSION_FULL, 90));
+    assertThat(result).containsOnly(Map.entry(SUCCESS, 15), Map.entry(SESSION_FULL, 85));
     assertThat(confirmedCount()).isEqualTo(10);
     assertThat(confirmedRows()).isEqualTo(10);
+    assertThat(waitingRows()).isEqualTo(5);
   }
 
   @Test
@@ -133,10 +135,10 @@ class EnrollmentConcurrencyTest {
                             courseId, sessionId, new SessionRequest(startDate, "변경된 장소", 1))
                     : () -> enrollmentCommandService.enroll(sessionId, 2000L + i));
 
-    // 관리자 작업 성공도 SUCCESS로 집계되므로 신청 성공 1 + 관리자 성공 1 = 2
+    // 관리자 작업 성공도 SUCCESS로 집계되므로 확정 1 + 대기 1 + 관리자 성공 1 = 3
     assertThat(result).containsOnlyKeys(SUCCESS, SESSION_FULL);
-    assertThat(result.get(SUCCESS)).isEqualTo(2);
-    assertThat(result.get(SESSION_FULL)).isEqualTo(99);
+    assertThat(result.get(SUCCESS)).isEqualTo(3);
+    assertThat(result.get(SESSION_FULL)).isEqualTo(98);
     assertThat(confirmedCount()).isEqualTo(confirmedRows()).isEqualTo(1);
   }
 
@@ -156,6 +158,13 @@ class EnrollmentConcurrencyTest {
   private int confirmedCount() {
     return jdbcTemplate.queryForObject(
         "select confirmed_count from course_session where id = ?", Integer.class, sessionId);
+  }
+
+  private int waitingRows() {
+    return jdbcTemplate.queryForObject(
+        "select count(*) from enrollment where session_id = ? and status = 'WAITING'",
+        Integer.class,
+        sessionId);
   }
 
   private int confirmedRows() {

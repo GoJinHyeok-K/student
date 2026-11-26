@@ -22,10 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 수강 신청 (FR-04, NFR-01).
+ * 수강 신청·대기·취소 (FR-04~06, NFR-01).
  *
- * <p>트랜잭션 경계는 {@link #enroll} 하나다. 회차 행 락을 첫 쿼리로 잡아 커밋·롤백까지 유지한다. 락 구간에 외부 호출·알림을 넣지 않는다 (FR-09는 커밋
- * 후 이벤트로 분리한다).
+ * <p>트랜잭션 경계는 {@link #enroll}, {@link #cancel} 각각이다. 회차 행 락을 첫 쿼리로 잡아 커밋·롤백까지 유지한다. 락 구간에 외부 호출·알림을
+ * 넣지 않는다 (FR-09는 커밋 후 이벤트로 분리한다).
  */
 @Service
 @Transactional
@@ -52,7 +52,10 @@ public class EnrollmentCommandService {
   }
 
   /**
-   * 회차에 신청한다. 검사 순서: 404, 종료, 신청 기한, 중복, 정원.
+   * 회차에 신청한다. 검사 순서: 404, 종료, 신청 기한, 중복, 정원·대기 상한.
+   *
+   * <p>자리가 있으면 확정(CONFIRMED), 없으면 대기 상한(정원의 50%, D-02·D-18) 안에서 대기(WAITING). 대기도 차면 409
+   * SESSION_FULL.
    *
    * <p>락 조회가 트랜잭션의 첫 쿼리여야 최신 확정 인원을 읽는다 (NFR-01).
    */
@@ -76,13 +79,28 @@ public class EnrollmentCommandService {
       throw alreadyEnrolled(sessionId);
     }
 
-    session.reserveSeat(); // FR-05: 정원이 차면 여기서 WAITING으로 저장한다
+    OffsetDateTime now = OffsetDateTime.now(clock);
+    Enrollment candidate;
+    Integer waitingNo = null;
+    if (session.getRemainingSeats() > 0) {
+      session.reserveSeat();
+      candidate = Enrollment.confirm(session, employeeId, now);
+    } else {
+      // FR-05: 회차 락 안에서 세므로 동시에 와도 대기 상한을 넘지 않는다
+      long waiting =
+          enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.WAITING);
+      if (waiting >= session.getWaitlistLimit()) {
+        throw new ConflictException(
+            CourseSessionErrorCode.SESSION_FULL,
+            "정원과 대기 인원(" + session.getWaitlistLimit() + "명)이 모두 찼습니다: sessionId=" + sessionId);
+      }
+      candidate = Enrollment.waiting(session, employeeId, now);
+      waitingNo = (int) waiting + 1;
+    }
 
     Enrollment enrollment;
     try {
-      enrollment =
-          enrollmentRepository.saveAndFlush(
-              Enrollment.confirm(session, employeeId, OffsetDateTime.now(clock)));
+      enrollment = enrollmentRepository.saveAndFlush(candidate);
     } catch (DataIntegrityViolationException e) {
       // 락이 같은 회차 요청을 줄 세우므로 정상 흐름에서는 중복 검사에서 걸린다. 유일 인덱스는 안전망.
       // 다른 제약(CHECK, FK) 위반은 중복으로 바꾸지 않고 그대로 던진다
@@ -91,7 +109,48 @@ public class EnrollmentCommandService {
       }
       throw e;
     }
-    return EnrollmentResponse.from(enrollment);
+    return EnrollmentResponse.from(enrollment, waitingNo);
+  }
+
+  /**
+   * 본인 신청을 취소한다 (FR-06, D-01). 남의 신청이나 없는 신청은 404(존재를 숨김, D-15).
+   *
+   * <p>확정을 취소하면 대기 1순위를 확정으로 올리고, 대기자가 없으면 좌석을 돌려준다. 회차 시작일 전날까지만 취소할 수 있다(409 CANCEL_CLOSED). 이미
+   * 취소·수료한 신청은 409 NOT_CANCELLABLE. 신청과 같은 순서로 회차 행 락을 먼저 잡는다 (NFR-01).
+   */
+  public void cancel(Long enrollmentId, Long employeeId) {
+    Long sessionId =
+        enrollmentRepository
+            .findSessionIdOfOwnEnrollment(enrollmentId, employeeId)
+            .orElseThrow(() -> new NotFoundException("신청을 찾을 수 없습니다: id=" + enrollmentId));
+    CourseSession session =
+        courseSessionRepository
+            .findByIdForUpdate(sessionId)
+            .orElseThrow(() -> new NotFoundException("회차를 찾을 수 없습니다: id=" + sessionId));
+    Enrollment enrollment =
+        enrollmentRepository
+            .findById(enrollmentId)
+            .orElseThrow(() -> new NotFoundException("신청을 찾을 수 없습니다: id=" + enrollmentId));
+
+    if (!enrollment.isActive()) {
+      throw new ConflictException(
+          EnrollmentErrorCode.NOT_CANCELLABLE, "이미 취소했거나 수료한 신청입니다: id=" + enrollmentId);
+    }
+    if (!session.isEnrollableOn(LocalDate.now(clock))) {
+      throw new ConflictException(
+          EnrollmentErrorCode.CANCEL_CLOSED,
+          "회차 시작일(" + session.getStartDate() + ") 전날까지만 취소할 수 있습니다");
+    }
+
+    boolean wasConfirmed = enrollment.getStatus() == EnrollmentStatus.CONFIRMED;
+    enrollment.cancel();
+    if (wasConfirmed) {
+      enrollmentRepository
+          .findFirstBySessionIdAndStatusOrderByEnrolledAtAscIdAsc(
+              sessionId, EnrollmentStatus.WAITING)
+          .ifPresentOrElse(Enrollment::promote, session::releaseSeat);
+    }
+    enrollmentRepository.flush();
   }
 
   /**

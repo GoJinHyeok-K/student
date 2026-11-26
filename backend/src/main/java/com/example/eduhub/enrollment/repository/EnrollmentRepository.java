@@ -6,6 +6,7 @@ import com.example.eduhub.enrollment.dto.MyEnrollmentResponse;
 import com.example.eduhub.enrollment.dto.RosterEntry;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +16,18 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
   /** 같은 회차에 해당 상태의 신청이 있는지 (FR-04 중복 검사) */
   boolean existsBySessionIdAndEmployeeIdAndStatusIn(
       Long sessionId, Long employeeId, Collection<EnrollmentStatus> statuses);
+
+  /** FR-05: 회차의 해당 상태 신청 수 (대기 상한·대기 순번). 회차 락 안에서 센다 */
+  long countBySessionIdAndStatus(Long sessionId, EnrollmentStatus status);
+
+  /** FR-06: 대기 1순위 (먼저 신청한 순, 같은 시각이면 id 순) */
+  Optional<Enrollment> findFirstBySessionIdAndStatusOrderByEnrolledAtAscIdAsc(
+      Long sessionId, EnrollmentStatus status);
+
+  /** FR-06: 본인 신청의 회차 id. 남의 신청이면 비어 있다 (404로 존재를 숨긴다) */
+  @Query("select e.session.id from Enrollment e where e.id = :id and e.employeeId = :employeeId")
+  Optional<Long> findSessionIdOfOwnEnrollment(
+      @Param("id") Long id, @Param("employeeId") Long employeeId);
 
   /**
    * FR-07: 내 신청 내역. 과정·회차·대기 순번까지 쿼리 한 번으로 가져온다 (NFR-02, N+1 없음).

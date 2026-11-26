@@ -3,6 +3,8 @@ package com.example.eduhub.enrollment.controller;
 import static com.example.eduhub.support.TestAuth.employee;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.example.eduhub.common.exception.ConflictException;
@@ -43,6 +45,7 @@ class EnrollmentControllerTest {
                 3L,
                 1001L,
                 EnrollmentStatus.CONFIRMED,
+                null,
                 OffsetDateTime.parse("2026-11-12T10:15:30+09:00")));
 
     assertThat(mvc.post().uri(URI).with(employee(1001L)))
@@ -75,6 +78,7 @@ class EnrollmentControllerTest {
                 3L,
                 2002L,
                 EnrollmentStatus.CONFIRMED,
+                null,
                 OffsetDateTime.parse("2026-11-12T10:15:30+09:00")));
 
     assertThat(mvc.post().uri(URI).header("X-Employee-Id", "1001").with(employee(2002L)))
@@ -121,5 +125,32 @@ class EnrollmentControllerTest {
         .bodyJson()
         .extractingPath("$.code")
         .isEqualTo("LOCK_TIMEOUT");
+  }
+
+  @Test
+  @DisplayName("취소: 토큰의 사원으로 취소하고 204를 돌려준다")
+  void cancelReturns204() {
+    assertThat(mvc.delete().uri("/api/v1/enrollments/42").with(employee(1001L)))
+        .hasStatus(HttpStatus.NO_CONTENT);
+    verify(enrollmentCommandService).cancel(42L, 1001L);
+  }
+
+  @Test
+  @DisplayName("취소: 남의 신청이면 404 ProblemDetail (존재를 숨긴다)")
+  void cancelOthersReturns404() {
+    willThrow(new NotFoundException("신청을 찾을 수 없습니다: id=42"))
+        .given(enrollmentCommandService)
+        .cancel(42L, 2002L);
+
+    assertThat(mvc.delete().uri("/api/v1/enrollments/42").with(employee(2002L)))
+        .hasStatus(HttpStatus.NOT_FOUND)
+        .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+  }
+
+  @Test
+  @DisplayName("취소: 로그인하지 않으면 401, 서비스를 부르지 않는다")
+  void cancelRequiresLogin() {
+    assertThat(mvc.delete().uri("/api/v1/enrollments/42")).hasStatus(HttpStatus.UNAUTHORIZED);
+    verifyNoInteractions(enrollmentCommandService);
   }
 }
