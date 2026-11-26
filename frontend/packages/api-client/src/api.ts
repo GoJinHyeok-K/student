@@ -72,6 +72,7 @@ export interface EnrollmentResponse {
     'courseId'?: number;
     'employeeId'?: number;
     'status'?: EnrollmentResponseStatusEnum;
+    'waitingNo'?: number;
     'enrolledAt'?: string;
 }
 
@@ -1080,8 +1081,46 @@ export class CourseAdminApi extends BaseAPI {
 export const EnrollmentApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
-         * @summary 회차에 수강 신청한다
+         * 확정을 취소하면 대기 1순위가 자동으로 확정된다. 회차 시작일 전날까지만 취소할 수 있다(409 CANCEL_CLOSED). 이미 취소·수료한 신청은 409 NOT_CANCELLABLE. 남의 신청이나 없는 신청은 404.
+         * @summary 내 신청을 취소한다
+         * @param {number} enrollmentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelEnrollment: async (enrollmentId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'enrollmentId' is not null or undefined
+            assertParamExists('cancelEnrollment', 'enrollmentId', enrollmentId)
+            const localVarPath = `/api/v1/enrollments/{enrollmentId}`
+                .replace('{enrollmentId}', encodeURIComponent(String(enrollmentId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원과 대기 모두 마감(409 SESSION_FULL). 자리가 없으면 정원의 50%(올림)까지 대기(WAITING)로 받고 waitingNo를 준다. 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+         * @summary 회차에 수강 신청한다 (자리가 없으면 대기)
          * @param {number} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1127,8 +1166,21 @@ export const EnrollmentApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = EnrollmentApiAxiosParamCreator(configuration)
     return {
         /**
-         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
-         * @summary 회차에 수강 신청한다
+         * 확정을 취소하면 대기 1순위가 자동으로 확정된다. 회차 시작일 전날까지만 취소할 수 있다(409 CANCEL_CLOSED). 이미 취소·수료한 신청은 409 NOT_CANCELLABLE. 남의 신청이나 없는 신청은 404.
+         * @summary 내 신청을 취소한다
+         * @param {number} enrollmentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async cancelEnrollment(enrollmentId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.cancelEnrollment(enrollmentId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['EnrollmentApi.cancelEnrollment']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원과 대기 모두 마감(409 SESSION_FULL). 자리가 없으면 정원의 50%(올림)까지 대기(WAITING)로 받고 waitingNo를 준다. 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+         * @summary 회차에 수강 신청한다 (자리가 없으면 대기)
          * @param {number} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1149,8 +1201,18 @@ export const EnrollmentApiFactory = function (configuration?: Configuration, bas
     const localVarFp = EnrollmentApiFp(configuration)
     return {
         /**
-         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
-         * @summary 회차에 수강 신청한다
+         * 확정을 취소하면 대기 1순위가 자동으로 확정된다. 회차 시작일 전날까지만 취소할 수 있다(409 CANCEL_CLOSED). 이미 취소·수료한 신청은 409 NOT_CANCELLABLE. 남의 신청이나 없는 신청은 404.
+         * @summary 내 신청을 취소한다
+         * @param {number} enrollmentId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelEnrollment(enrollmentId: number, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.cancelEnrollment(enrollmentId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원과 대기 모두 마감(409 SESSION_FULL). 자리가 없으면 정원의 50%(올림)까지 대기(WAITING)로 받고 waitingNo를 준다. 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+         * @summary 회차에 수강 신청한다 (자리가 없으면 대기)
          * @param {number} sessionId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -1166,8 +1228,19 @@ export const EnrollmentApiFactory = function (configuration?: Configuration, bas
  */
 export class EnrollmentApi extends BaseAPI {
     /**
-     * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원 마감(409 SESSION_FULL). 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
-     * @summary 회차에 수강 신청한다
+     * 확정을 취소하면 대기 1순위가 자동으로 확정된다. 회차 시작일 전날까지만 취소할 수 있다(409 CANCEL_CLOSED). 이미 취소·수료한 신청은 409 NOT_CANCELLABLE. 남의 신청이나 없는 신청은 404.
+     * @summary 내 신청을 취소한다
+     * @param {number} enrollmentId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public cancelEnrollment(enrollmentId: number, options?: RawAxiosRequestConfig) {
+        return EnrollmentApiFp(this.configuration).cancelEnrollment(enrollmentId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 검사 순서: 회차 없음(404) → 종료된 회차(409 SESSION_CLOSED) → 신청 기간 지남(409 ENROLLMENT_CLOSED) → 중복 신청(409 ALREADY_ENROLLED) → 정원과 대기 모두 마감(409 SESSION_FULL). 자리가 없으면 정원의 50%(올림)까지 대기(WAITING)로 받고 waitingNo를 준다. 회차 락을 얻지 못하면 503 LOCK_TIMEOUT.
+     * @summary 회차에 수강 신청한다 (자리가 없으면 대기)
      * @param {number} sessionId 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}

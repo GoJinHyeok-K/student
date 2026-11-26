@@ -38,7 +38,13 @@ export function EnrollButton({ sessionId, onEnrolled }: EnrollButtonProps) {
     setMessage(undefined);
     const result = await enroll(sessionId);
     if (!result) return;
-    setMessage(result.status === 'WAITING' ? '대기자로 등록되었습니다.' : '신청이 확정되었습니다.');
+    setMessage(
+      result.status !== 'WAITING'
+        ? '신청이 확정되었습니다.'
+        : result.waitingNo
+          ? `대기 ${result.waitingNo}번으로 등록되었습니다.`
+          : '대기자로 등록되었습니다.',
+    );
     onEnrolled?.();
   };
 

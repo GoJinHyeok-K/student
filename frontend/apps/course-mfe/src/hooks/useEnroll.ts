@@ -6,7 +6,7 @@ import { problemOf } from '../api/http';
 /** 409 code별 안내 문구 (D-13) */
 const CONFLICT_MESSAGES: Record<string, string> = {
   ALREADY_ENROLLED: '이미 신청한 회차입니다.',
-  SESSION_FULL: '정원이 찼습니다.',
+  SESSION_FULL: '정원과 대기 인원이 모두 찼습니다.',
   ENROLLMENT_CLOSED: '신청 기간이 지났습니다.',
   SESSION_CLOSED: '종료된 회차입니다.',
 };

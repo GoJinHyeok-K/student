@@ -10,6 +10,7 @@ Name | Type | Description | Notes
 **courseId** | **number** |  | [optional] [default to undefined]
 **employeeId** | **number** |  | [optional] [default to undefined]
 **status** | **string** |  | [optional] [default to undefined]
+**waitingNo** | **number** |  | [optional] [default to undefined]
 **enrolledAt** | **string** |  | [optional] [default to undefined]
 
 ## Example
@@ -23,6 +24,7 @@ const instance: EnrollmentResponse = {
     courseId,
     employeeId,
     status,
+    waitingNo,
     enrolledAt,
 };
 ```

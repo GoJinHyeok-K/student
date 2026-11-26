@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Box,
+  Button,
   Chip,
   Link,
   Paper,
@@ -17,9 +18,11 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import type { GetMyEnrollmentsStatusEnum } from '@eduhub/api-client';
+import type { GetMyEnrollmentsStatusEnum, MyEnrollmentResponse } from '@eduhub/api-client';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/ui';
 import { formatDate } from '../courseLabels';
+import { useCancelEnrollment } from '../hooks/useCancelEnrollment';
 import { useMyEnrollments } from '../hooks/useMyEnrollments';
 import { ENROLLMENT_STATUS, enrollmentStatusLabel } from './enrollmentLabels';
 
@@ -34,12 +37,24 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 /**
- * 내 신청 내역 (FR-07). 상태 필터와 최근 신청순 목록. 6주차에 enrollment-mfe로 옮긴다.
- * 취소(FR-06)는 취소 API가 생기면 붙인다.
+ * 내 신청 내역 (FR-07)과 취소 (FR-06). 상태 필터와 최근 신청순 목록. 6주차에 enrollment-mfe로 옮긴다.
+ * 확정·대기 줄은 확인 후 취소하고 목록을 다시 불러온다. 확정을 취소하면 서버가 대기 1순위를 확정한다.
  */
 export function MyEnrollmentsPage() {
   const [filter, setFilter] = useState<Filter>('ALL');
-  const { data, loading, error } = useMyEnrollments(filter === 'ALL' ? undefined : filter);
+  const { data, loading, error, reload } = useMyEnrollments(filter === 'ALL' ? undefined : filter);
+  const { cancel, cancelling, error: cancelError, clearError } = useCancelEnrollment();
+  const [target, setTarget] = useState<MyEnrollmentResponse>();
+  const [notice, setNotice] = useState<string>();
+
+  const onConfirmCancel = async () => {
+    if (target?.enrollmentId === undefined) return;
+    if (await cancel(target.enrollmentId)) {
+      setNotice(`${target.courseTitle} 신청을 취소했습니다.`);
+      setTarget(undefined);
+      reload();
+    }
+  };
 
   return (
     <>
@@ -64,6 +79,12 @@ export function MyEnrollmentsPage() {
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
+
+      {notice && (
+        <Alert severity="success" sx={{ mb: 2, borderRadius: 3 }} onClose={() => setNotice(undefined)}>
+          {notice}
+        </Alert>
+      )}
 
       {error ? (
         <Alert severity="error" sx={{ borderRadius: 3 }}>
@@ -93,6 +114,7 @@ export function MyEnrollmentsPage() {
                 <TableCell>장소</TableCell>
                 <TableCell>상태</TableCell>
                 <TableCell>신청일</TableCell>
+                <TableCell align="right" />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -117,12 +139,40 @@ export function MyEnrollmentsPage() {
                       {e.enrolledAt ? formatDate(e.enrolledAt.slice(0, 10)) : '-'}
                     </Box>
                   </TableCell>
+                  <TableCell align="right">
+                    {(e.status === 'CONFIRMED' || e.status === 'WAITING') && (
+                      <Button
+                        size="small"
+                        color="error"
+                        aria-label={`${e.courseTitle} 신청 취소`}
+                        onClick={() => {
+                          clearError();
+                          setNotice(undefined);
+                          setTarget(e);
+                        }}
+                      >
+                        취소
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </TableContainer>
       )}
+
+      <ConfirmDialog
+        open={target !== undefined}
+        title="신청을 취소할까요?"
+        message={`${target?.courseTitle ?? ''} (${formatDate(target?.startDate)}) 신청을 취소합니다. 확정 자리는 대기 1순위에게 넘어가며 되돌릴 수 없습니다.`}
+        confirmLabel="신청 취소"
+        closeLabel="닫기"
+        saving={cancelling}
+        error={cancelError}
+        onConfirm={onConfirmCancel}
+        onClose={() => setTarget(undefined)}
+      />
     </>
   );
 }

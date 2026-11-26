@@ -53,6 +53,16 @@ test('409는 code에 맞는 안내를 보여 준다 (이미 신청, 정원 마�
   expect(await screen.findByText('이미 신청한 회차입니다.')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: '신청' }));
-  expect(await screen.findByText('정원이 찼습니다.')).toBeInTheDocument();
+  expect(await screen.findByText('정원과 대기 인원이 모두 찼습니다.')).toBeInTheDocument();
   expect(onEnrolled).not.toHaveBeenCalled();
+});
+
+test('정원이 차서 대기로 등록되면 대기 순번을 알려 준다 (FR-05)', async () => {
+  mockUseAuth.mockReturnValue(loggedIn);
+  enroll.mockResolvedValue({ data: { id: 2, sessionId: 7, status: 'WAITING', waitingNo: 1 } });
+
+  renderButton();
+  fireEvent.click(screen.getByRole('button', { name: '신청' }));
+
+  expect(await screen.findByText('대기 1번으로 등록되었습니다.')).toBeInTheDocument();
 });
