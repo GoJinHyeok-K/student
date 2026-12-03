@@ -6,7 +6,8 @@ name: Deploy backend
 on:
   push:
     branches: [main]
-    paths: ['backend/**', 'scripts/deploy-backend.ps1']
+    # libs/**: 사내 공통 모듈(corp-common, D-22)이 바뀌어도 jar가 바뀐다
+    paths: ['backend/**', 'libs/**', 'scripts/deploy-backend.ps1']
   workflow_dispatch:
     inputs:
       rollback:

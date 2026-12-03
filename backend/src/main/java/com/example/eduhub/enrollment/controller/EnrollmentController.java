@@ -1,10 +1,11 @@
 package com.example.eduhub.enrollment.controller;
 
-import com.example.eduhub.auth.CurrentUser;
+import com.example.corp.common.auth.CurrentUser;
 import com.example.eduhub.common.config.OpenApiConfig;
 import com.example.eduhub.enrollment.dto.EnrollmentResponse;
 import com.example.eduhub.enrollment.service.EnrollmentCommandService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -13,8 +14,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -80,10 +79,9 @@ public class EnrollmentController {
               schema = @Schema(implementation = ProblemDetail.class)))
   @PostMapping("/api/v1/sessions/{sessionId}/enrollments")
   public ResponseEntity<EnrollmentResponse> enroll(
-      @PathVariable Long sessionId, @AuthenticationPrincipal Jwt jwt) {
+      @PathVariable Long sessionId, @Parameter(hidden = true) CurrentUser user) {
     // NFR-03, D-15: 신청자는 요청 값이 아니라 토큰의 사원이다
-    EnrollmentResponse response =
-        enrollmentCommandService.enroll(sessionId, CurrentUser.from(jwt).employeeId());
+    EnrollmentResponse response = enrollmentCommandService.enroll(sessionId, user.employeeId());
     // Location은 이 신청의 취소 경로와 같다 (단건 조회는 내 신청 내역 FR-07으로 대신한다)
     return ResponseEntity.created(URI.create("/api/v1/enrollments/" + response.id()))
         .body(response);
@@ -120,9 +118,9 @@ public class EnrollmentController {
               schema = @Schema(implementation = ProblemDetail.class)))
   @DeleteMapping("/api/v1/enrollments/{enrollmentId}")
   public ResponseEntity<Void> cancel(
-      @PathVariable Long enrollmentId, @AuthenticationPrincipal Jwt jwt) {
+      @PathVariable Long enrollmentId, @Parameter(hidden = true) CurrentUser user) {
     // NFR-03: 본인 신청만. 취소하는 사람은 토큰의 사원이다
-    enrollmentCommandService.cancel(enrollmentId, CurrentUser.from(jwt).employeeId());
+    enrollmentCommandService.cancel(enrollmentId, user.employeeId());
     return ResponseEntity.noContent().build();
   }
 }

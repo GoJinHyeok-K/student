@@ -1,11 +1,12 @@
 package com.example.eduhub.auth.controller;
 
-import com.example.eduhub.auth.CurrentUser;
+import com.example.corp.common.auth.CurrentUser;
 import com.example.eduhub.auth.dto.LoginRequest;
 import com.example.eduhub.auth.dto.LoginResponse;
 import com.example.eduhub.auth.dto.UserResponse;
 import com.example.eduhub.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -13,8 +14,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -68,7 +67,7 @@ public class AuthController {
               mediaType = "application/problem+json",
               schema = @Schema(implementation = ProblemDetail.class)))
   @GetMapping("/me")
-  public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
-    return authService.me(CurrentUser.from(jwt).employeeId());
+  public UserResponse me(@Parameter(hidden = true) CurrentUser user) {
+    return authService.me(user.employeeId());
   }
 }
