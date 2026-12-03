@@ -1,0 +1,2 @@
+Constructor <com.example.eduhub.common.exception.ConflictException.<init>(java.lang.String, java.lang.String)> calls constructor <java.lang.RuntimeException.<init>(java.lang.String)> in (ConflictException.java:17)
+Constructor <com.example.eduhub.common.exception.NotFoundException.<init>(java.lang.String)> calls constructor <java.lang.RuntimeException.<init>(java.lang.String)> in (NotFoundException.java:7)

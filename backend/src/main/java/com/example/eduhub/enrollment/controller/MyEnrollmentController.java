@@ -1,6 +1,6 @@
 package com.example.eduhub.enrollment.controller;
 
-import com.example.eduhub.auth.CurrentUser;
+import com.example.corp.common.auth.CurrentUser;
 import com.example.eduhub.common.config.OpenApiConfig;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import com.example.eduhub.enrollment.dto.MyEnrollmentResponse;
@@ -14,8 +14,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.http.ProblemDetail;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,8 +53,8 @@ public class MyEnrollmentController {
   public List<MyEnrollmentResponse> getMyEnrollments(
       @Parameter(description = "이 상태만 조회. 생략하면 전체") @RequestParam(required = false)
           EnrollmentStatus status,
-      @AuthenticationPrincipal Jwt jwt) {
+      @Parameter(hidden = true) CurrentUser user) {
     // NFR-03: 사원 id는 요청 파라미터가 아니라 토큰에서
-    return myEnrollmentQueryService.findMine(CurrentUser.from(jwt).employeeId(), status);
+    return myEnrollmentQueryService.findMine(user.employeeId(), status);
   }
 }

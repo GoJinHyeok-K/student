@@ -31,6 +31,8 @@ dependencies {
     implementation(libs.flyway.core)
     implementation(libs.flyway.database.postgresql)
     implementation(libs.springdoc.openapi.webmvc.ui)
+    // 사내 공통 모듈: ApiResponse, BizException·ErrorCode, CurrentUser (D-22)
+    implementation(libs.corp.common)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
@@ -91,4 +93,6 @@ spotless {
 
 tasks.check {
     dependsOn(tasks.jacocoTestCoverageVerification)
+    // NFR-05: 사내 공통 모듈 테스트도 check에서 함께 돌린다 (composite build는 자동으로 돌리지 않는다)
+    dependsOn(gradle.includedBuild("corp-common").task(":test"))
 }

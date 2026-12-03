@@ -40,3 +40,11 @@ Spring Boot 3.5, Java 21 API 서버. 저장소 공통 규칙은 루트 `CLAUDE.m
 - 경로는 `/api/...`로 시작한다
 - 에러 응답은 ProblemDetail(RFC 9457) 형식을 쓴다 (`spring.mvc.problemdetails.enabled: true`)
 - 모든 API에 OpenAPI 설명(`@Tag`, `@Operation`)을 단다. 프론트 클라이언트는 이 스펙에서 생성한다 (NFR-04)
+
+## 사내 공통 모듈 corp-common (필수, D-22)
+- 새 API 응답은 `ApiResponse.ok(data)`로 감싼다. `ResponseEntity`를 직접 쓰지 않는다
+- 업무 오류는 도메인별 `ErrorCode` enum + `throw new BizException(ErrorCode.XXX)`
+- 현재 사용자는 `CurrentUser` 파라미터(`@Parameter(hidden = true)`)로만 얻는다. 요청 본문의 userId를 믿지 않는다
+- 사용법은 `corp-api` 스킬과 `reference/backend/CourseApiReference.java`를 본다
+- 소스는 `libs/corp-common`. 없는 API를 추측해서 쓰지 않는다. 소스에서 확인하고, 없으면 질문한다
+- `CorpRulesTest`가 강제한다. 기존 API의 위반은 `src/test/resources/archunit-frozen`에 동결되어 있고 새 위반만 실패한다. 동결 기록을 손으로 늘리거나 규칙을 약하게 고치지 않는다

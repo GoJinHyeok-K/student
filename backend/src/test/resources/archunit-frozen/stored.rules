@@ -1,0 +1,4 @@
+#
+#Thu Dec 03 13:01:29 KST 2026
+methods\ that\ are\ declared\ in\ classes\ that\ are\ annotated\ with\ @RestController\ and\ are\ public\ should\ have\ raw\ return\ type\ com.example.corp.common.api.ApiResponse,\ because\ \uBAA8\uB4E0\ API\uB294\ ApiResponse\uB85C\ \uAC10\uC2F8\ \uBC18\uD658\uD55C\uB2E4\ (corp-common)=72b00cfd-a74b-46c7-b479-9c2d31bf3fd6
+no\ classes\ that\ reside\ in\ a\ package\ '..eduhub..'\ should\ call\ constructor\ RuntimeException.<init>(String),\ because\ \uC5C5\uBB34\ \uC624\uB958\uB294\ BizException(ErrorCode)\uB97C\ \uC4F4\uB2E4\ (corp-common)=81b09558-df38-4fad-8345-486fdff3453f
