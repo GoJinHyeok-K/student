@@ -1,4 +1,15 @@
 {
+  "permissions": {
+    "allow": [
+      "mcp__eduhub-db__list_schemas",
+      "mcp__eduhub-db__list_objects",
+      "mcp__eduhub-db__get_object_details",
+      "mcp__eduhub-db__execute_sql",
+      "mcp__eduhub-db__explain_query",
+      "mcp__eduhub-tools__get_session_status",
+      "mcp__eduhub-tools__find_enrollments_by_employee"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -28,6 +39,20 @@
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format.sh\"",
             "timeout": 120
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-openapi.sh\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-context.sh\""
           }
         ]
       }
