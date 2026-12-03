@@ -8,7 +8,7 @@ param(
     [string]$TaskName = 'EduHubBackend',
     [string]$JavaExe,                                        # 기본: PATH의 java.exe (JDK 21 이상)
     [string]$SpringProfile = 'staging',
-    [Parameter(Mandatory = $true)][string]$User              # self-hosted runner 서비스와 같은 계정을 권장
+    [Parameter(Mandatory = $true)][string]$User              # self-hosted runner 서비스와 같은 계정을 권장. 비밀번호 없는 PC는 SYSTEM (러너 서비스도 로컬 시스템 계정)
 )
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1은 [Parameter()]가 있는 스크립트의 param 기본값 계산 때 $PSScriptRoot가 비어 있으므로 본문에서 정한다
@@ -27,8 +27,17 @@ $action = New-ScheduledTaskAction -Execute $JavaExe -Argument $argLine -WorkingD
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-$cred = Get-Credential -UserName $User -Message "Password of the account that runs the task ($User)"
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
-    -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force | Out-Null
+# 내장 서비스 계정(SYSTEM, NETWORK SERVICE, LOCAL SERVICE)은 비밀번호 없이 등록한다.
+# Windows 로그인 비밀번호가 없는 계정은 작업·서비스 계정으로 쓸 수 없으므로 이 경우 SYSTEM을 쓴다 (러너 서비스도 로컬 시스템 계정으로)
+$builtin = @('SYSTEM', 'NT AUTHORITY\SYSTEM', 'NETWORK SERVICE', 'NT AUTHORITY\NETWORK SERVICE', 'LOCAL SERVICE', 'NT AUTHORITY\LOCAL SERVICE')
+if ($builtin -contains $User.ToUpper()) {
+    $principal = New-ScheduledTaskPrincipal -UserId $User -LogonType ServiceAccount -RunLevel Limited
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
+        -Principal $principal -Force | Out-Null
+} else {
+    $cred = Get-Credential -UserName $User -Message "Password of the account that runs the task ($User)"
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
+        -User $cred.UserName -Password $cred.GetNetworkCredential().Password -RunLevel Limited -Force | Out-Null
+}
 Write-Host "Registered task '$TaskName': $JavaExe $argLine (working directory $Root)"
 Write-Host 'No jar yet: deploy the first version with deploy-backend.ps1 -Jar ... (or the Deploy backend workflow).'
