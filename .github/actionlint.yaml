@@ -1,0 +1,4 @@
+# .github/actionlint.yaml — actionlint가 직접 정한 러너 이름표를 알도록 (NFR-05: 워크플로우 검사)
+self-hosted-runner:
+  labels:
+    - eduhub-staging   # 스테이징 PC(백엔드와 화면 폴더가 있는 Windows)의 self-hosted runner (D-21)
