@@ -1,0 +1,19 @@
+# 스테이징 프로필 (NFR-06). 값은 쓰지 않고 변수만 쓴다. 기본값도 두지 않는다 (값이 없으면 기동 실패).
+# 값은 GitHub staging Environment 시크릿 → 배포 스크립트가 스테이징 PC의 config/application.properties로 넘긴다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+# NFR-06: 스테이징·운영에서는 API 문서 화면을 끈다
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# NFR-06: SQL·바인딩 디버그 로그 없음
+logging:
+  level:
+    root: INFO
