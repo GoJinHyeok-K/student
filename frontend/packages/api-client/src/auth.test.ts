@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
-import { http, tokenStore, UNAUTHORIZED_EVENT } from './http';
+import { http, tokenStore, UNAUTHORIZED_EVENT } from './auth';
 
 // 실제 네트워크 대신 adapter를 바꿔 요청을 가로챈다
 let lastConfig: InternalAxiosRequestConfig | undefined;

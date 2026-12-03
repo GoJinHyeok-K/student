@@ -5,6 +5,9 @@ import { categoryStyle, dateParts, STATUS } from '../courseLabels';
 
 /** 화면 공통 작은 부품. 색은 theme와 courseLabels 값만 쓴다. */
 
+/** 카드에 마우스를 올렸을 때의 그림자 (테마는 shell이 가지므로 remote에서 쓰는 값만 여기 둔다) */
+export const hoverShadow = '0 12px 24px -8px rgba(11,18,32,0.12), 0 2px 6px -2px rgba(11,18,32,0.06)';
+
 export function Icon({ d, sx, fontSize = 'small' }: { d: string; sx?: SxProps<Theme>; fontSize?: 'small' | 'medium' | 'inherit' }) {
   return (
     <SvgIcon fontSize={fontSize} sx={sx}>

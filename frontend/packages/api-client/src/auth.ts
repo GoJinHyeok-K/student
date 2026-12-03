@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { UserResponse } from '@eduhub/api-client';
+import type { UserResponse } from './generated';
 
 const TOKEN_KEY = 'eduhub.accessToken';
 const USER_KEY = 'eduhub.user';
@@ -34,7 +34,7 @@ export const UNAUTHORIZED_EVENT = 'eduhub:unauthorized';
 const LOGIN_URL = '/api/auth/login';
 
 /**
- * 모든 API 호출이 쓰는 Axios 인스턴스. 생성된 *Api 클래스의 세 번째 인자로 넘긴다 (src/api 안에서만).
+ * 모든 API 호출이 쓰는 Axios 인스턴스. 생성된 *Api 클래스의 세 번째 인자로 넘긴다 (src/index.ts에서만). shell과 remote가 이 패키지를 singleton으로 공유하므로 한 벌만 있다.
  *
  * 토큰 첨부와 401 처리를 여기 한 곳에서 한다. 403(권한 없음)은 로그아웃하지 않는다.
  */

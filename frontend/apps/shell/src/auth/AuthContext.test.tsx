@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { authApi } from '../api/clients';
-import { tokenStore, UNAUTHORIZED_EVENT } from '../api/http';
+import { authApi, tokenStore, UNAUTHORIZED_EVENT } from '@eduhub/api-client';
 import { AuthProvider } from './AuthContext';
 import { LoginPage } from './LoginPage';
 import { RequireAuth } from './RequireAuth';
 
-jest.mock('../api/clients', () => ({ authApi: { login: jest.fn(), getMe: jest.fn() } }));
+// api-client의 토큰 처리(tokenStore 등)는 진짜를 쓰고, 서버를 부르는 authApi만 바꾼다
+jest.mock('@eduhub/api-client', () => ({
+  ...jest.requireActual('@eduhub/api-client'),
+  authApi: { login: jest.fn(), getMe: jest.fn() },
+}));
 const login = authApi.login as jest.Mock;
 const getMe = authApi.getMe as jest.Mock;
 

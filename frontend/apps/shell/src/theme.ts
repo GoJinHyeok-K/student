@@ -137,5 +137,3 @@ export const theme = createTheme({
   },
 });
 
-/** 카드에 마우스를 올렸을 때의 그림자 */
-export const hoverShadow = '0 12px 24px -8px rgba(11,18,32,0.12), 0 2px 6px -2px rgba(11,18,32,0.06)';

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
-import { problemOf } from '../api/http';
+import { problemOf } from '@eduhub/api-client';
 import { useAuth, type LoginState } from './AuthContext';
 
 /** 개발용 로그인 화면 (NFR-03, D-15). 로그인하면 원래 가려던 화면으로 돌아간다. */

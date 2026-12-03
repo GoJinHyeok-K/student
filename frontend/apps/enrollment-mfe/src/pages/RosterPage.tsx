@@ -22,7 +22,7 @@ import type { CompletionResult, RosterEntry } from '@eduhub/api-client';
 import { EmptyState, SectionHeader } from '../components/ui';
 import { formatDate } from '../courseLabels';
 import { useRoster } from '../hooks/useRoster';
-import { ENROLLMENT_STATUS } from './enrollmentLabels';
+import { ENROLLMENT_STATUS } from '../enrollmentLabels';
 
 function personLabel(entries: RosterEntry[], employeeId?: number) {
   const e = entries.find((x) => x.employeeId === employeeId);

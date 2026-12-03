@@ -22,7 +22,7 @@ import type { CourseSummaryResponse } from '@eduhub/api-client';
 import { CATEGORIES, categoryStyle } from '../courseLabels';
 import { CategoryBackdrop, CategoryChip, EmptyState, Icon, ICONS, Meta, StatusChip } from '../components/ui';
 import { useCourses } from '../hooks/useCourses';
-import { hoverShadow } from '../theme';
+import { hoverShadow } from '../components/ui';
 
 const PAGE_SIZE = 9; // 카드 3열 x 3줄
 
