@@ -48,6 +48,9 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/error") // 컨트롤러 오류가 401로 바뀌지 않게
                     .permitAll()
+                    // 화면 파일(shell·remote)은 누구나. 보호는 /api에서 한다 (6주차 Step 4, D-20)
+                    .requestMatchers(r -> !r.getRequestURI().startsWith("/api/"))
+                    .permitAll()
                     .requestMatchers("/api/v1/courses/**", "/api/v1/admin/**", "/api/admin/**")
                     .hasRole("ADMIN")
                     .anyRequest()

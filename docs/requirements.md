@@ -85,3 +85,7 @@
   - 신청 서비스는 `EnrollmentConfirmedEvent(enrollmentId, employeeId, sessionId, reason=APPLIED|PROMOTED)`만 발행하고, `notification` 패키지의 리스너가 `@TransactionalEventListener(AFTER_COMMIT)` + `@Transactional(REQUIRES_NEW)`로 커밋 뒤 새 트랜잭션에서 기록한다. 롤백된 신청에는 알림이 남지 않고, 회차 락 구간(NFR-01)도 늘지 않는다
   - 알림 실패는 신청에 영향을 주지 않는다. 신청은 이미 커밋됐고 리스너 예외는 스프링이 로그만 남긴다(알림 유실 가능, 재시도는 발송 기능을 붙일 때 정한다)
   - 로그와 알림 행에는 id만 남기고 이름·연락처는 넣지 않는다. 의존 방향은 notification → enrollment(이벤트)뿐이고 course·enrollment는 notification을 참조하지 않는다(ArchUnit)
+- D-20: 한 주소 배포 구성 (6주차 Step 4). 세 MFE의 빌드 결과는 jar 밖 화면 폴더에 앱별로 둔다: `shell/`, `mfe/course/`, `mfe/enrollment/`. 같은 주소 아래 `/`·`/assets`는 shell, `/mfe/<이름>/`은 remote, `/api`는 백엔드
+  - 운영은 웹 서버(nginx 등)가 화면 폴더와 `/api` 전달을 맡는다. 실습·스테이징은 Spring Boot가 `eduhub.web-root`(기본 `../run/web`, 환경 변수 `EDUHUB_WEB_ROOT`, 빈 값이면 끔)를 서비스한다(`common.web.FrontendResourceConfig`, 새로고침은 `SpaForwardController`). 화면 파일은 jar에 넣지 않는다
+  - 캐시: `index.html`·`remoteEntry.js`는 `no-cache`, 해시 이름의 `assets/`는 1년 `immutable`. 화면 파일은 로그인 없이 받고, 보호는 `/api`에서 한다
+  - 빌드는 `npm run build:deploy`(`--mode deploy`: remote `base`가 `/mfe/<이름>/`, shell은 remote를 같은 서버 경로에서 받음). 배포·롤백은 `scripts/deploy-frontend.ps1`(`.sh`): 옆 폴더(`.new`)에 복사한 뒤 이름만 바꿔 교체하고 직전 버전은 `.prev`로 한 단계 보관. 앱마다 따로 배포한다

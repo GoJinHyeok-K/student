@@ -39,6 +39,11 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// D-20: 화면 파일은 jar 밖(run/web)에서 서비스한다. 실수로 jar에 들어가지 않게 막는다
+tasks.processResources {
+    exclude("static/**", "public/**")
+}
+
 tasks.test {
     useJUnitPlatform()
     finalizedBy(tasks.jacocoTestReport)
