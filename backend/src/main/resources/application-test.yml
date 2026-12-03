@@ -1,0 +1,23 @@
+# 테스트 프로필. DB가 필요한 테스트에 @ActiveProfiles("test")로 붙인다.
+# 로컬 PostgreSQL의 테스트용 DB를 쓴다 (D-05). @DataJpaTest부터 이 DB가 필요하다.
+# @WebMvcTest, ArchUnit 테스트는 DB 없이 돈다.
+spring:
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+  datasource:
+    url: ${TEST_DB_URL}
+    username: ${TEST_DB_USERNAME}
+    password: ${TEST_DB_PASSWORD}
+  flyway:
+    clean-disabled: false # 테스트 DB는 매번 비우고 다시 만들 수 있게 한다
+
+logging:
+  level:
+    org.hibernate.SQL: warn
+
+# 테스트 전용 JWT 키. 운영 비밀이 아니다 (환경 변수가 있으면 그것을 쓴다)
+eduhub:
+  jwt:
+    secret: ${EDUHUB_JWT_SECRET:test-only-jwt-secret-not-for-production-0123456789}
