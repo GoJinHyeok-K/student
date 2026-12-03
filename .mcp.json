@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "eduhub-db": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--overrides",
+        ".claude/postgres-mcp-overrides.txt",
+        "postgres-mcp@0.3.0",
+        "--access-mode=restricted"
+      ],
+      "env": {
+        "DATABASE_URI": "${EDUHUB_DB_READONLY_URL}"
+      }
+    },
+    "eduhub-tools": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "tools/eduhub-mcp/server.mjs"
+      ],
+      "env": {
+        "EDUHUB_DB_READONLY_URL": "${EDUHUB_DB_READONLY_URL}"
+      }
+    }
+  }
+}
