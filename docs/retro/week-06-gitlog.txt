@@ -1,0 +1,9 @@
+10e4ccc chore: 한 주소 배포 구성 (run/web 서비스, build:deploy, 배포·롤백 스크립트, D-20) (#5)
+0713ea1 refactor(frontend): 마이크로프론트엔드 분리 (shell + course-mfe + enrollment-mfe) (#4)
+b60c256 feat(notification): 신청 확정·대기 승급 알림 기록 (FR-09, D-19) (#3)
+a51f1ec chore(claude): 5회차 훅과 MCP 연결 (NFR-04) (#2)
+7ce4539 feat(course-mfe): 신청 취소와 대기 순번 안내 (FR-05, FR-06)
+d9871ff feat(enrollment): 대기 등록(FR-05)과 본인 신청 취소·대기자 자동 확정(FR-06) 추가 (D-18)
+aefb980 feat(course-mfe): 로그인과 수강생·관리자 화면 (NFR-03, FR-04, FR-07, FR-08, D-17)
+c7cec9e feat(enrollment): 내 신청 내역(FR-07)과 회차 명단·수료 처리(FR-08) API 추가
+7076e84 feat(auth): JWT 로그인과 API 권한 규칙 추가 (NFR-03, D-15)
