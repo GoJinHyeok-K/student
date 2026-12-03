@@ -31,7 +31,14 @@
       "PowerShell(git status *)",
       "PowerShell(git diff *)",
       "PowerShell(git log *)",
-      "PowerShell(git show *)"
+      "PowerShell(git show *)",
+      "mcp__eduhub-db__list_schemas",
+      "mcp__eduhub-db__list_objects",
+      "mcp__eduhub-db__get_object_details",
+      "mcp__eduhub-db__execute_sql",
+      "mcp__eduhub-db__explain_query",
+      "mcp__eduhub-tools__get_session_status",
+      "mcp__eduhub-tools__find_enrollments_by_employee"
     ],
     "ask": [
       "Bash(git push *)",
@@ -75,6 +82,65 @@
       "PowerShell(git push * HEAD:main*)",
       "PowerShell(docker compose down -v*)",
       "PowerShell(docker volume rm *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format.sh\"",
+            "timeout": 120
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-openapi.sh\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-context.sh\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-test.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }
