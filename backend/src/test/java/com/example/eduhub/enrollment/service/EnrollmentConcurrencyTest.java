@@ -58,7 +58,10 @@ class EnrollmentConcurrencyTest {
     }
     // 하나가 실패해도 나머지를 실행하고, 실패는 모아서 마지막에 다시 던진다
     AssertionError failure = null;
+    // FR-09: 확정 신청마다 커밋 후 알림 행이 생기므로 신청보다 먼저 지운다 (notification.enrollment_id FK)
     String[] statements = {
+      "delete from notification where enrollment_id in (select e.id from enrollment e"
+          + " join course_session s on s.id = e.session_id where s.course_id = ?)",
       "delete from enrollment where session_id in (select id from course_session where course_id = ?)",
       "delete from course_session where course_id = ?",
       "delete from course where id = ?"

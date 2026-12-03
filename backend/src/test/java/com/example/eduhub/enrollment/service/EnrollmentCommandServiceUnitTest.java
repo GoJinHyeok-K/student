@@ -25,6 +25,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 
 // saveAndFlush 예외 변환 분기를 DB 없이 확인한다 (FR-04)
@@ -37,7 +38,8 @@ class EnrollmentCommandServiceUnitTest {
           OffsetDateTime.of(2026, 11, 12, 0, 0, 0, 0, ZoneOffset.ofHours(9)).toInstant(),
           ZoneId.of("Asia/Seoul"));
   private final EnrollmentCommandService service =
-      new EnrollmentCommandService(sessionRepository, enrollmentRepository, clock);
+      new EnrollmentCommandService(
+          sessionRepository, enrollmentRepository, clock, mock(ApplicationEventPublisher.class));
 
   @BeforeEach
   void setUp() {
