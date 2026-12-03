@@ -1,23 +1,24 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { federation } from '@module-federation/vite';
+import { apiProxy, mfShared } from '../../mf-shared';
 
-// 단독 실행용 개발 서버 (3회차 Step 7). Module Federation은 6주차에 붙인다.
+// course-mfe (remote, 6주차): 과정 목록·상세·관리 화면 (FR-01~03). shell이 remoteEntry.js로 불러간다
 export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 3001,
-    strictPort: true,
-    // CORS 대신 개발 서버 프록시: 브라우저는 3001만 부르고, /api 요청은 백엔드(8080)로 넘긴다
-    proxy: {
-      '/api': 'http://localhost:8080',
-    },
-  },
-  // 빌드 결과 확인(npm run preview)도 같은 프록시가 필요하다
-  preview: {
-    port: 3001,
-    strictPort: true,
-    proxy: {
-      '/api': 'http://localhost:8080',
-    },
-  },
+  server: { port: 3001, strictPort: true, proxy: apiProxy },
+  preview: { port: 3001, strictPort: true, proxy: apiProxy },
+  plugins: [
+    react(),
+    federation({
+      name: 'courseMfe', // shell의 remotes 키와 같아야 한다
+      filename: 'remoteEntry.js', // shell이 처음 읽는 진입 파일
+      exposes: {
+        './CourseListPage': './src/pages/CourseListPage.tsx',
+        './CourseDetailPage': './src/pages/CourseDetailPage.tsx',
+        './AdminCoursePage': './src/pages/AdminCoursePage.tsx',
+      },
+      shared: mfShared,
+      dts: false,
+    }),
+  ],
 });

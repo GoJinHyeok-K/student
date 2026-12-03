@@ -24,7 +24,7 @@ import { EmptyState } from '../components/ui';
 import { formatDate } from '../courseLabels';
 import { useCancelEnrollment } from '../hooks/useCancelEnrollment';
 import { useMyEnrollments } from '../hooks/useMyEnrollments';
-import { ENROLLMENT_STATUS, enrollmentStatusLabel } from './enrollmentLabels';
+import { ENROLLMENT_STATUS, enrollmentStatusLabel } from '../enrollmentLabels';
 
 type Filter = 'ALL' | GetMyEnrollmentsStatusEnum;
 

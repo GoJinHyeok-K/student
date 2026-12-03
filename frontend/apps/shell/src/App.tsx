@@ -1,14 +1,44 @@
+import { Component, lazy, Suspense, type ReactNode } from 'react';
 import { Link as RouterLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AppBar, Avatar, Box, Button, Chip, Container, Stack, Tab, Tabs, Toolbar, Typography } from '@mui/material';
+import { Alert, AppBar, Avatar, Box, Button, Chip, CircularProgress, Container, Stack, Tab, Tabs, Toolbar, Typography } from '@mui/material';
+import type { SessionAction } from 'courseMfe/CourseDetailPage';
 import { useAuth } from './auth/AuthContext';
 import { LoginPage } from './auth/LoginPage';
 import { RequireAuth } from './auth/RequireAuth';
-import { EnrollButton } from './enrollment/EnrollButton';
-import { MyEnrollmentsPage } from './enrollment/MyEnrollmentsPage';
-import { RosterPage } from './enrollment/RosterPage';
-import { AdminCoursePage } from './pages/AdminCoursePage';
-import { CourseDetailPage, type SessionAction } from './pages/CourseDetailPage';
-import { CourseListPage } from './pages/CourseListPage';
+
+// 업무 화면은 remote가 가진다. 실행 중에 각 remote 서버(3001·3002)의 remoteEntry.js에서 불러온다 (React.lazy)
+// 이름 있는 export라 default로 바꿔 준다
+const CourseListPage = lazy(() => import('courseMfe/CourseListPage').then((m) => ({ default: m.CourseListPage })));
+const CourseDetailPage = lazy(() => import('courseMfe/CourseDetailPage').then((m) => ({ default: m.CourseDetailPage })));
+const AdminCoursePage = lazy(() => import('courseMfe/AdminCoursePage').then((m) => ({ default: m.AdminCoursePage })));
+const EnrollButton = lazy(() => import('enrollmentMfe/EnrollButton').then((m) => ({ default: m.EnrollButton })));
+const MyEnrollmentsPage = lazy(() => import('enrollmentMfe/MyEnrollmentsPage').then((m) => ({ default: m.MyEnrollmentsPage })));
+const RosterPage = lazy(() => import('enrollmentMfe/RosterPage').then((m) => ({ default: m.RosterPage })));
+
+/** remote 서버가 꺼져 있거나 불러오기에 실패해도 shell 전체가 깨지지 않게 그 자리에만 안내를 보여 준다 */
+class RemoteBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <Alert severity="error" className="remote-error">
+        화면을 불러오지 못했습니다. 잠시 후 다시 시도하세요.
+      </Alert>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+function Remote({ children }: { children: ReactNode }) {
+  return (
+    <RemoteBoundary>
+      <Suspense fallback={<CircularProgress />}>{children}</Suspense>
+    </RemoteBoundary>
+  );
+}
 
 function Logo() {
   return (
@@ -148,12 +178,17 @@ function CourseListRoute() {
   return (
     <>
       <Hero />
-      <CourseListPage onSelect={(id) => navigate(`/courses/${id}`)} />
+      <Remote>
+        <CourseListPage onSelect={(id) => navigate(`/courses/${id}`)} />
+      </Remote>
     </>
   );
 }
 
-/** 상세 화면에 회차별 신청 버튼(누구나), 명단 링크(관리자)를 붙인다 */
+/**
+ * 상세 화면(course-mfe)의 회차 행에 신청 버튼(enrollment-mfe)과 명단 링크(관리자)를 붙인다.
+ * remote끼리는 서로 import하지 않으므로 두 remote를 조합하는 것은 shell이다.
+ */
 function CourseDetailRoute() {
   const { courseId } = useParams();
   const navigate = useNavigate();
@@ -161,7 +196,9 @@ function CourseDetailRoute() {
   const sessionAction: SessionAction = (session, course, reload) => (
     <Stack direction={{ xs: 'row', sm: 'column' }} spacing={1} sx={{ alignItems: { sm: 'flex-end' } }}>
       {course.status === 'OPEN' && session.status === 'OPEN' && session.id !== undefined && (
-        <EnrollButton sessionId={session.id} onEnrolled={reload} />
+        <Remote>
+          <EnrollButton sessionId={session.id} onEnrolled={reload} />
+        </Remote>
       )}
       {isAdmin && (
         <Button component={RouterLink} to={`/admin/sessions/${session.id}/roster`} size="small">
@@ -170,17 +207,25 @@ function CourseDetailRoute() {
       )}
     </Stack>
   );
-  return <CourseDetailPage courseId={Number(courseId)} onBack={() => navigate('/courses')} sessionAction={sessionAction} />;
+  return (
+    <Remote>
+      <CourseDetailPage courseId={Number(courseId)} onBack={() => navigate('/courses')} sessionAction={sessionAction} />
+    </Remote>
+  );
 }
 
 function RosterRoute() {
   const { sessionId } = useParams();
-  return <RosterPage sessionId={Number(sessionId)} />;
+  return (
+    <Remote>
+      <RosterPage sessionId={Number(sessionId)} />
+    </Remote>
+  );
 }
 
 /**
- * 하나의 React 앱 (5주차). 화면 전환은 React Router 경로로 한다 (D-17, D-09 대체).
- * 6주차에 로그인·레이아웃은 shell, 과정 화면은 course-mfe, 신청 화면(enrollment/)은 enrollment-mfe로 나눈다.
+ * shell (host, 6주차). 레이아웃·로그인 상태·라우팅을 가지고, 업무 화면은 remote에서 불러와 조립한다.
+ * 과정 화면은 course-mfe(3001), 신청 화면은 enrollment-mfe(3002). 화면 전환은 React Router 경로로 한다 (D-17).
  */
 export function App() {
   return (
@@ -208,7 +253,9 @@ export function App() {
             path="/my/enrollments"
             element={
               <RequireAuth>
-                <MyEnrollmentsPage />
+                <Remote>
+                  <MyEnrollmentsPage />
+                </Remote>
               </RequireAuth>
             }
           />
@@ -216,7 +263,9 @@ export function App() {
             path="/admin/courses"
             element={
               <RequireAuth admin>
-                <AdminCoursePage />
+                <Remote>
+                  <AdminCoursePage />
+                </Remote>
               </RequireAuth>
             }
           />

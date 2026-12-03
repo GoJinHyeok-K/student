@@ -1,8 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, type Location } from 'react-router-dom';
-import type { UserResponse } from '@eduhub/api-client';
-import { authApi } from '../api/clients';
-import { tokenStore, UNAUTHORIZED_EVENT } from '../api/http';
+import { authApi, tokenStore, UNAUTHORIZED_EVENT, type UserResponse } from '@eduhub/api-client';
 
 interface AuthValue {
   /** 로그인한 사용자. 없으면 null */

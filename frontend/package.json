@@ -7,7 +7,11 @@
   ],
   "scripts": {
     "generate:api": "npm run generate:api -w packages/api-client",
-    "dev": "npm run dev -w apps/course-mfe",
-    "test": "npm test -w apps/course-mfe"
+    "dev:shell": "npm run dev -w apps/shell",
+    "dev:course": "npm run dev -w apps/course-mfe",
+    "dev:enrollment": "npm run dev -w apps/enrollment-mfe",
+    "build": "npm run build -w apps/course-mfe && npm run build -w apps/enrollment-mfe && npm run build -w apps/shell",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present"
   }
 }

@@ -1,15 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { tokenStore } from '@eduhub/api-client';
 import { enrollmentApi } from '../api/clients';
 import { EnrollButton } from './EnrollButton';
 
-jest.mock('../auth/AuthContext', () => ({ useAuth: jest.fn() }));
 jest.mock('../api/clients', () => ({ enrollmentApi: { enroll: jest.fn() } }));
-const mockUseAuth = useAuth as jest.Mock;
 const enroll = enrollmentApi.enroll as jest.Mock;
 
-const loggedIn = { user: { employeeId: 1, name: '김사원', role: 'EMPLOYEE' }, isAdmin: false };
+// 로그인 상태는 shell의 useAuth 대신 api-client의 tokenStore에 토큰을 넣어 만든다
+const logIn = () => tokenStore.save('token', { employeeId: 1, employeeNo: 'E1001', name: '김사원', role: 'EMPLOYEE' });
 
 function renderButton(onEnrolled = jest.fn()) {
   render(
@@ -20,11 +19,12 @@ function renderButton(onEnrolled = jest.fn()) {
   return onEnrolled;
 }
 
-beforeEach(() => enroll.mockReset());
+beforeEach(() => {
+  enroll.mockReset();
+  localStorage.clear();
+});
 
 test('로그인하지 않았으면 신청 대신 로그인 링크를 보여 준다', () => {
-  mockUseAuth.mockReturnValue({ user: null, isAdmin: false });
-
   renderButton();
 
   expect(screen.getByRole('link', { name: '로그인 후 신청' })).toHaveAttribute('href', '/login');
@@ -32,7 +32,7 @@ test('로그인하지 않았으면 신청 대신 로그인 링크를 보여 준�
 });
 
 test('신청에 성공하면 확정 안내를 보여 주고 onEnrolled를 부른다', async () => {
-  mockUseAuth.mockReturnValue(loggedIn);
+  logIn();
   enroll.mockResolvedValue({ data: { id: 1, sessionId: 7, status: 'CONFIRMED' } });
 
   const onEnrolled = renderButton();
@@ -44,7 +44,7 @@ test('신청에 성공하면 확정 안내를 보여 주고 onEnrolled를 부른
 });
 
 test('409는 code에 맞는 안내를 보여 준다 (이미 신청, 정원 마감)', async () => {
-  mockUseAuth.mockReturnValue(loggedIn);
+  logIn();
   enroll.mockRejectedValueOnce({ response: { status: 409, data: { code: 'ALREADY_ENROLLED' } } });
   enroll.mockRejectedValueOnce({ response: { status: 409, data: { code: 'SESSION_FULL' } } });
 
@@ -58,7 +58,7 @@ test('409는 code에 맞는 안내를 보여 준다 (이미 신청, 정원 마�
 });
 
 test('정원이 차서 대기로 등록되면 대기 순번을 알려 준다 (FR-05)', async () => {
-  mockUseAuth.mockReturnValue(loggedIn);
+  logIn();
   enroll.mockResolvedValue({ data: { id: 2, sessionId: 7, status: 'WAITING', waitingNo: 1 } });
 
   renderButton();

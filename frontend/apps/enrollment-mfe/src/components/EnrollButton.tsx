@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { Alert, Button, Stack } from '@mui/material';
-import { useAuth, type LoginState } from '../auth/AuthContext';
+import { tokenStore } from '@eduhub/api-client';
 import { useEnroll } from '../hooks/useEnroll';
 
 interface EnrollButtonProps {
@@ -12,20 +12,22 @@ interface EnrollButtonProps {
 
 /**
  * 회차 신청 버튼 (FR-04). 로그인하지 않았으면 로그인 화면으로 안내한다.
- * 6주차에 enrollment-mfe로 옮긴다.
+ * shell이 course-mfe 상세 화면의 회차 줄에 넣어 준다 (remote끼리는 직접 import하지 않는다).
+ * 로그인 여부는 shell의 AuthContext 대신 api-client의 tokenStore로 본다 (remote는 shell을 import할 수 없다).
+ * 화면 안내일 뿐이고 최종 판단은 백엔드가 401로 한다.
  */
 export function EnrollButton({ sessionId, onEnrolled }: EnrollButtonProps) {
-  const { user } = useAuth();
+  const loggedIn = tokenStore.get() !== null;
   const location = useLocation();
   const { enroll, submitting, error } = useEnroll();
   const [message, setMessage] = useState<string>();
 
-  if (!user) {
+  if (!loggedIn) {
     return (
       <Button
         component={RouterLink}
         to="/login"
-        state={{ from: location } satisfies LoginState}
+        state={{ from: location }} // shell의 로그인 화면이 읽는 모양 (LoginState)
         variant="outlined"
         size="small"
       >
