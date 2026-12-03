@@ -46,7 +46,10 @@
       "Bash(docker *)",
       "PowerShell(git push *)",
       "PowerShell(npm install *)",
-      "PowerShell(docker *)"
+      "PowerShell(docker *)",
+      "Edit(./.github/workflows/**)",
+      "Bash(gh workflow run *)",
+      "PowerShell(gh workflow run *)"
     ],
     "deny": [
       "Read(./.env)",
@@ -81,7 +84,11 @@
       "PowerShell(git push * main)",
       "PowerShell(git push * HEAD:main*)",
       "PowerShell(docker compose down -v*)",
-      "PowerShell(docker volume rm *)"
+      "PowerShell(docker volume rm *)",
+      "Bash(*deploy-backend*)",
+      "Bash(*deploy-frontend*)",
+      "PowerShell(*deploy-backend*)",
+      "PowerShell(*deploy-frontend*)"
     ]
   },
   "hooks": {
