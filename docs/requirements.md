@@ -81,3 +81,7 @@
   - 취소는 `DELETE /api/v1/enrollments/{id}`(204). 본인 신청만 취소할 수 있고 남의 신청·없는 신청은 404(D-15). 회차 시작일 전날까지만 취소할 수 있고(409 `CANCEL_CLOSED`), 이미 취소·수료한 신청은 409 `NOT_CANCELLABLE`
   - 확정을 취소하면 대기 1순위(먼저 신청한 순, 같은 시각이면 id 순)가 자동으로 확정되고 좌석 수는 그대로다. 대기자가 없으면 좌석을 돌려준다. 신청과 같은 순서로 회차 행 락을 먼저 잡는다 (NFR-01)
   - 대기 순번은 저장하지 않고 조회 때 계산한다(D-16). 취소 후 같은 회차에 다시 신청할 수 있다(부분 유일 인덱스, D-13)
+- D-19: 알림 기록 (FR-09). 신청이 바로 확정되거나 대기자가 확정으로 승급하면(D-18) 알림을 `notification` 테이블(V4)과 INFO 로그로 남긴다. 대기 등록은 알리지 않는다. 메일·메신저 발송은 범위 밖이다
+  - 신청 서비스는 `EnrollmentConfirmedEvent(enrollmentId, employeeId, sessionId, reason=APPLIED|PROMOTED)`만 발행하고, `notification` 패키지의 리스너가 `@TransactionalEventListener(AFTER_COMMIT)` + `@Transactional(REQUIRES_NEW)`로 커밋 뒤 새 트랜잭션에서 기록한다. 롤백된 신청에는 알림이 남지 않고, 회차 락 구간(NFR-01)도 늘지 않는다
+  - 알림 실패는 신청에 영향을 주지 않는다. 신청은 이미 커밋됐고 리스너 예외는 스프링이 로그만 남긴다(알림 유실 가능, 재시도는 발송 기능을 붙일 때 정한다)
+  - 로그와 알림 행에는 id만 남기고 이름·연락처는 넣지 않는다. 의존 방향은 notification → enrollment(이벤트)뿐이고 course·enrollment는 notification을 참조하지 않는다(ArchUnit)

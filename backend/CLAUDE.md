@@ -27,7 +27,7 @@ Spring Boot 3.5, Java 21 API 서버. 저장소 공통 규칙은 루트 `CLAUDE.m
 - 도메인 의존: enrollment는 course를 참조할 수 있고, course는 enrollment를 참조하지 않는다
 - common은 도메인 패키지를 참조하지 않는다
 - 도메인 패키지 내부 구조: `controller`, `service`, `repository`, `domain`(엔티티), `dto`
-- `ArchitectureTest`(ArchUnit)가 검사하는 것: Controller→Repository 직접 의존 금지, Controller 메서드의 엔티티 직접 반환 금지(반환 타입 자체만 검사, `List<엔티티>`·`ResponseEntity<엔티티>`는 리뷰로 확인), course→enrollment 금지, common→도메인 금지. 내부 패키지 구조는 검사하지 않으므로 리뷰로 지킨다
+- `ArchitectureTest`(ArchUnit)가 검사하는 것: Controller→Repository 직접 의존 금지, Controller 메서드의 엔티티 직접 반환 금지(반환 타입 자체만 검사, `List<엔티티>`·`ResponseEntity<엔티티>`는 리뷰로 확인), course→enrollment 금지, common→도메인 금지, course·enrollment→notification 금지(알림은 이벤트로만 연결, D-19). 내부 패키지 구조는 검사하지 않으므로 리뷰로 지킨다
 - 규칙은 `allowEmptyShould(true)`로 해당 클래스가 아직 없어도 통과한다. 새 규칙을 추가할 때도 같은 방식을 쓴다
 
 ## JPA 규칙

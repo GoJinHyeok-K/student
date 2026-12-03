@@ -22,6 +22,7 @@ class ArchitectureTest {
   private static final String ENROLLMENT = "com.example.eduhub.enrollment..";
   private static final String COMMON = "com.example.eduhub.common..";
   private static final String AUTH = "com.example.eduhub.auth..";
+  private static final String NOTIFICATION = "com.example.eduhub.notification..";
 
   @ArchTest
   static final ArchRule CONTROLLERS_DO_NOT_USE_REPOSITORIES =
@@ -67,7 +68,19 @@ class ArchitectureTest {
           .resideInAPackage(COMMON)
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage(COURSE, ENROLLMENT, AUTH)
+          .resideInAnyPackage(COURSE, ENROLLMENT, AUTH, NOTIFICATION)
           .allowEmptyShould(true)
           .because("common은 어느 도메인에도 의존하지 않는다");
+
+  // FR-09, D-19: 알림은 커밋 후 이벤트로만 연결한다. 신청·과정이 알림 코드를 직접 부르지 않는다
+  @ArchTest
+  static final ArchRule DOMAINS_DO_NOT_DEPEND_ON_NOTIFICATION =
+      noClasses()
+          .that()
+          .resideInAnyPackage(COURSE, ENROLLMENT)
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage(NOTIFICATION)
+          .allowEmptyShould(true)
+          .because("알림은 EnrollmentConfirmedEvent를 받아 처리하고, 신청·과정은 알림을 모른다");
 }

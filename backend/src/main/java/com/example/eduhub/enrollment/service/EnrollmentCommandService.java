@@ -7,6 +7,8 @@ import com.example.eduhub.course.domain.CourseSessionErrorCode;
 import com.example.eduhub.course.domain.CourseSessionStatus;
 import com.example.eduhub.course.repository.CourseSessionRepository;
 import com.example.eduhub.enrollment.domain.Enrollment;
+import com.example.eduhub.enrollment.domain.EnrollmentConfirmedEvent;
+import com.example.eduhub.enrollment.domain.EnrollmentConfirmedEvent.Reason;
 import com.example.eduhub.enrollment.domain.EnrollmentErrorCode;
 import com.example.eduhub.enrollment.domain.EnrollmentStatus;
 import com.example.eduhub.enrollment.dto.EnrollmentResponse;
@@ -17,6 +19,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 수강 신청·대기·취소 (FR-04~06, NFR-01).
  *
  * <p>트랜잭션 경계는 {@link #enroll}, {@link #cancel} 각각이다. 회차 행 락을 첫 쿼리로 잡아 커밋·롤백까지 유지한다. 락 구간에 외부 호출·알림을
- * 넣지 않는다 (FR-09는 커밋 후 이벤트로 분리한다).
+ * 넣지 않는다. 확정 알림(FR-09)은 {@link EnrollmentConfirmedEvent}만 발행하고, notification 패키지가 커밋 후에 기록한다
+ * (D-19).
  */
 @Service
 @Transactional
@@ -41,14 +45,17 @@ public class EnrollmentCommandService {
   private final CourseSessionRepository courseSessionRepository;
   private final EnrollmentRepository enrollmentRepository;
   private final Clock clock;
+  private final ApplicationEventPublisher eventPublisher;
 
   public EnrollmentCommandService(
       CourseSessionRepository courseSessionRepository,
       EnrollmentRepository enrollmentRepository,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher eventPublisher) {
     this.courseSessionRepository = courseSessionRepository;
     this.enrollmentRepository = enrollmentRepository;
     this.clock = clock;
+    this.eventPublisher = eventPublisher;
   }
 
   /**
@@ -109,6 +116,11 @@ public class EnrollmentCommandService {
       }
       throw e;
     }
+    // FR-09: 확정일 때만 알린다(대기 등록은 알리지 않는다). 처리는 커밋 후 (D-19)
+    if (enrollment.getStatus() == EnrollmentStatus.CONFIRMED) {
+      eventPublisher.publishEvent(
+          EnrollmentConfirmedEvent.of(enrollment, sessionId, Reason.APPLIED));
+    }
     return EnrollmentResponse.from(enrollment, waitingNo);
   }
 
@@ -148,7 +160,14 @@ public class EnrollmentCommandService {
       enrollmentRepository
           .findFirstBySessionIdAndStatusOrderByEnrolledAtAscIdAsc(
               sessionId, EnrollmentStatus.WAITING)
-          .ifPresentOrElse(Enrollment::promote, session::releaseSeat);
+          .ifPresentOrElse(
+              promoted -> {
+                promoted.promote();
+                // FR-09: 승급한 대기자에게 알린다. 처리는 커밋 후 (D-19)
+                eventPublisher.publishEvent(
+                    EnrollmentConfirmedEvent.of(promoted, sessionId, Reason.PROMOTED));
+              },
+              session::releaseSeat);
     }
     enrollmentRepository.flush();
   }
